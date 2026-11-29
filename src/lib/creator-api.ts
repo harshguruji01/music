@@ -486,3 +486,47 @@ export async function deleteCreatorDraftClient(trackId: string): Promise<void> {
   }
   reportClientEvent("creator.song.deleted", { trackId });
 }
+
+export interface CreatorNotification {
+  id: string;
+  creator_id: string;
+  user_id: string;
+  type: string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export async function fetchCreatorNotificationsClient(): Promise<CreatorNotification[]> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return [];
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from("creator_notifications")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  if (error || !data) return [];
+  return data as CreatorNotification[];
+}
+
+export async function markCreatorNotificationsReadClient(): Promise<void> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+  await supabase
+    .from("creator_notifications")
+    .update({ is_read: true })
+    .eq("user_id", user.id)
+    .eq("is_read", false);
+}

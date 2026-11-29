@@ -3,12 +3,12 @@
 import React, { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Calendar, Clock, Disc3, Download, Heart, ListPlus, Music2, Pause, Play, Share2, User } from "lucide-react";
+import { Calendar, Clock, Disc3, Download, Flag, Heart, ListPlus, Music2, Pause, Play, Share2, User } from "lucide-react";
 import type { Track } from "@/types/music";
 import { usePlayer } from "@/context/PlayerContext";
 import { useToast } from "@/context/ToastContext";
 import { BRAND_CONFIG } from "@/lib/supabase/config";
-import { downloadAuthorizedTrackClient } from "@/lib/public-api";
+import { downloadAuthorizedTrackClient, submitContentReportClient } from "@/lib/public-api";
 import { formatCount, formatDate, formatDuration } from "@/lib/format";
 import { TrackCard } from "./TrackCard";
 
@@ -183,6 +183,24 @@ export function SongDetailClient({
               >
                 <Share2 className="h-4 w-4" />
                 Share
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const reason =
+                    typeof window !== "undefined"
+                      ? window.prompt("Report reason (e.g. Copyright claim, Audio issue):", "Copyright claim")
+                      : null;
+                  if (!reason || !reason.trim()) return;
+                  const res = await submitContentReportClient({ trackId: track.id, reason: reason.trim() });
+                  if (res.ok) showToast("Report submitted for admin review.", "info");
+                  else showToast(res.error || "Unable to submit report.", "error");
+                }}
+                className="px-4 py-3 rounded-full gm-surface hover:bg-rose-500/15 text-sm font-semibold inline-flex items-center gap-2 text-[var(--gm-text-muted)] hover:text-rose-300"
+              >
+                <Flag className="h-4 w-4" />
+                Report
               </button>
 
               {canDownload && (

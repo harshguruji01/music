@@ -2,9 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, Clock, Headphones, Music, Upload } from "lucide-react";
+import { BadgeCheck, Bell, Clock, Headphones, Music, Upload } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { fetchCreatorSongsClient } from "@/lib/creator-api";
+import {
+  fetchCreatorNotificationsClient,
+  fetchCreatorSongsClient,
+  markCreatorNotificationsReadClient,
+  type CreatorNotification,
+} from "@/lib/creator-api";
 import { formatDate } from "@/lib/format";
 import type { SongSubmission, Track } from "@/types/music";
 
@@ -12,13 +17,15 @@ export default function StudioDashboardPage() {
   const { creator } = useAuth();
   const [tracks, setTracks] = useState<Track[]>([]);
   const [submissions, setSubmissions] = useState<SongSubmission[]>([]);
+  const [notifications, setNotifications] = useState<CreatorNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchCreatorSongsClient()
-      .then((res) => {
+    Promise.all([fetchCreatorSongsClient(), fetchCreatorNotificationsClient()])
+      .then(([res, notifs]) => {
         setTracks(res.tracks);
         setSubmissions(res.submissions);
+        setNotifications(notifs);
       })
       .finally(() => setLoading(false));
   }, []);
@@ -84,6 +91,44 @@ export default function StudioDashboardPage() {
             {totalPlays.toLocaleString()}
           </p>
         </div>
+      </div>
+
+      <div className="gm-surface rounded-2xl p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold flex items-center gap-2">
+            <Bell className="h-4 w-4 text-purple-400" />
+            Creator Notifications ({notifications.filter((n) => !n.is_read).length} unread)
+          </h2>
+          {notifications.some((n) => !n.is_read) && (
+            <button
+              type="button"
+              onClick={async () => {
+                await markCreatorNotificationsReadClient();
+                setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+              }}
+              className="text-xs text-purple-400 hover:underline"
+            >
+              Mark all read
+            </button>
+          )}
+        </div>
+        {notifications.length === 0 ? (
+          <p className="text-xs text-slate-400">No notifications yet.</p>
+        ) : (
+          <div className="space-y-2">
+            {notifications.slice(0, 5).map((n) => (
+              <div
+                key={n.id}
+                className={`p-3 rounded-xl border text-xs ${
+                  n.is_read ? "bg-black/25 border-white/10" : "bg-purple-500/10 border-purple-500/30"
+                }`}
+              >
+                <p className="font-bold">{n.title}</p>
+                <p className="text-slate-300 mt-0.5">{n.message}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="gm-surface rounded-2xl p-5 space-y-4">

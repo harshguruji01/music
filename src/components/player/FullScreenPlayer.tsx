@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -11,6 +11,7 @@ import {
   ListMusic,
   Loader2,
   Mic2,
+  Moon,
   Pause,
   Play,
   Repeat,
@@ -27,6 +28,27 @@ import { useToast } from "@/context/ToastContext";
 import { BRAND_CONFIG } from "@/lib/supabase/config";
 import { downloadAuthorizedTrackClient } from "@/lib/public-api";
 import { formatDuration } from "@/lib/format";
+
+interface LrcLine {
+  timeSec: number;
+  text: string;
+}
+
+function parseLrcLyrics(raw: string): LrcLine[] | null {
+  const lines = raw.split(/\r?\n/);
+  const parsed: LrcLine[] = [];
+  const regex = /^\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]\s*(.*)$/;
+  for (const line of lines) {
+    const m = line.trim().match(regex);
+    if (m) {
+      const mins = Number(m[1]);
+      const secs = Number(m[2]);
+      const ms = m[3] ? Number(m[3].padEnd(3, "0")) / 1000 : 0;
+      parsed.push({ timeSec: mins * 60 + secs + ms, text: m[4] || "♪" });
+    }
+  }
+  return parsed.length >= 2 ? parsed.sort((a, b) => a.timeSec - b.timeSec) : null;
+}
 
 export function FullScreenPlayer({
   downloadPolicy = "track_level",
@@ -46,6 +68,8 @@ export function FullScreenPlayer({
     isShuffle,
     repeatMode,
     playbackRate,
+    sleepTimerMinutes,
+    setSleepTimer,
     isFullScreenOpen,
     favorites,
     setFullScreenOpen,
@@ -65,6 +89,11 @@ export function FullScreenPlayer({
 
   const { showToast } = useToast();
   const [tab, setTab] = useState<"artwork" | "lyrics" | "queue">("artwork");
+
+  const lrcLines = useMemo(
+    () => (currentTrack?.lyrics ? parseLrcLyrics(currentTrack.lyrics) : null),
+    [currentTrack]
+  );
 
   if (!currentTrack) return null;
 
@@ -120,6 +149,30 @@ export function FullScreenPlayer({
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const next =
+                    sleepTimerMinutes === null
+                      ? 15
+                      : sleepTimerMinutes === 15
+                        ? 30
+                        : sleepTimerMinutes === 30
+                          ? 60
+                          : null;
+                  setSleepTimer(next);
+                }}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+                  sleepTimerMinutes
+                    ? "bg-purple-500/25 text-purple-200 border border-purple-500/30"
+                    : "hover:bg-white/10 text-[var(--gm-text-muted)]"
+                }`}
+                title="Sleep timer (15m / 30m / 60m / Off)"
+                aria-label="Toggle sleep timer"
+              >
+                <Moon className="h-4 w-4" />
+                {sleepTimerMinutes ? <span>{sleepTimerMinutes}m</span> : null}
+              </button>
               {canDownload && (
                 <button
                   type="button"
@@ -204,9 +257,32 @@ export function FullScreenPlayer({
                   <span>Lyrics & Notes</span>
                 </div>
                 {currentTrack.lyrics ? (
-                  <pre className="whitespace-pre-wrap font-sans text-base leading-relaxed text-[var(--gm-text)]">
-                    {currentTrack.lyrics}
-                  </pre>
+                  lrcLines ? (
+                    <div className="space-y-2">
+                      {lrcLines.map((line, i) => {
+                        const nextTime = lrcLines[i + 1]?.timeSec ?? Infinity;
+                        const active = currentTime >= line.timeSec && currentTime < nextTime;
+                        return (
+                          <button
+                            key={`${line.timeSec}-${i}`}
+                            type="button"
+                            onClick={() => seek(line.timeSec)}
+                            className={`w-full text-left px-3 py-1.5 rounded-xl transition-all ${
+                              active
+                                ? "bg-purple-500/20 text-white font-bold text-lg"
+                                : "text-[var(--gm-text-muted)] hover:text-white text-sm"
+                            }`}
+                          >
+                            {line.text}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <pre className="whitespace-pre-wrap font-sans text-base leading-relaxed text-[var(--gm-text)]">
+                      {currentTrack.lyrics}
+                    </pre>
+                  )
                 ) : (
                   <p className="text-sm text-[var(--gm-text-muted)]">
                     Lyrics have not been added for this track yet.

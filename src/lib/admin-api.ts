@@ -1042,3 +1042,64 @@ export async function deleteAdminCreatorClient(creatorId: string) {
     resourceId: creatorId,
   });
 }
+
+export interface ContentReportRow {
+  id: string;
+  track_id: string | null;
+  reporter_user_id: string | null;
+  reason: string;
+  details: string | null;
+  status: "OPEN" | "REVIEWING" | "RESOLVED" | "DISMISSED";
+  admin_notes: string | null;
+  created_at: string;
+  track?: { id: string; title: string; slug: string; is_published: boolean } | null;
+}
+
+export async function fetchAdminContentReportsClient(): Promise<ContentReportRow[]> {
+  const supabase = getSupabaseBrowserClient()!;
+  const { data, error } = await supabase
+    .from("content_reports")
+    .select("*, track:tracks(id, title, slug, is_published)")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error || !data) return [];
+  return data as unknown as ContentReportRow[];
+}
+
+export async function resolveAdminContentReportClient(params: {
+  reportId: string;
+  status: "REVIEWING" | "RESOLVED" | "DISMISSED";
+  adminNotes?: string;
+  unpublishTrackId?: string | null;
+}) {
+  const supabase = getSupabaseBrowserClient()!;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { error } = await supabase
+    .from("content_reports")
+    .update({
+      status: params.status,
+      admin_notes: params.adminNotes ? sanitizeText(params.adminNotes, 1000) : null,
+      resolved_by: user?.id || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", params.reportId);
+
+  if (error) throw new Error(error.message);
+
+  if (params.unpublishTrackId) {
+    await supabase
+      .from("tracks")
+      .update({ is_published: false, status: "CHANGES_REQUESTED" })
+      .eq("id", params.unpublishTrackId);
+  }
+
+  await logAdminActionClient({
+    action: `admin.report.${params.status.toLowerCase()}`,
+    resourceType: "content_reports",
+    resourceId: params.reportId,
+    details: { unpublishTrackId: params.unpublishTrackId || null },
+  });
+}

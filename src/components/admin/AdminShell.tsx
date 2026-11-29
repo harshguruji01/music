@@ -11,6 +11,7 @@ import {
   Disc3,
   Download,
   ExternalLink,
+  Flag,
   HardDrive,
   LayoutDashboard,
   ListMusic,
@@ -32,6 +33,7 @@ import { signOutAdminClient } from "@/lib/admin-api";
 const ADMIN_NAV = [
   { href: "/admin/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/submissions/", label: "Song Moderation", icon: CheckSquare },
+  { href: "/admin/reports/", label: "Copyright Reports", icon: Flag },
   { href: "/admin/library/", label: "Music Library", icon: Music },
   { href: "/admin/upload/", label: "Upload Music", icon: Upload },
   { href: "/admin/creators/", label: "Creators", icon: BadgeCheck },

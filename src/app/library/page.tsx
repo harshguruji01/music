@@ -2,15 +2,19 @@
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Check, Clock, Edit3, Heart, ListMusic, Play, Plus, Shuffle, Trash2, X } from "lucide-react";
+import { Check, Clock, CloudUpload, Edit3, Heart, ListMusic, Play, Plus, Shuffle, Trash2, X } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { usePlayer } from "@/context/PlayerContext";
-import { resolvePublishedTracksByIdsClient } from "@/lib/public-api";
+import { useToast } from "@/context/ToastContext";
+import { resolvePublishedTracksByIdsClient, syncLocalLibraryToCloudClient } from "@/lib/public-api";
 import type { Track } from "@/types/music";
 import { TrackCard } from "@/components/music/TrackCard";
 import { CardGridSkeleton, EmptyLibraryState, TrackRow } from "@/components/music/CollectionCards";
 
 function LibraryPageInner() {
   const searchParams = useSearchParams();
+  const { user } = useAuth();
+  const { showToast } = useToast();
   const {
     favorites,
     recentTracks,
@@ -38,6 +42,7 @@ function LibraryPageInner() {
   const [editingPlaylistId, setEditingPlaylistId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
   const [editingDescription, setEditingDescription] = useState("");
+  const [syncingCloud, setSyncingCloud] = useState(false);
 
   useEffect(() => {
     const allIds = Array.from(
@@ -96,6 +101,32 @@ function LibraryPageInner() {
             Favorites, recently played sessions, and personal playlists.
           </p>
         </div>
+
+        {user && (favorites.length > 0 || localPlaylists.length > 0) && (
+          <button
+            type="button"
+            disabled={syncingCloud}
+            onClick={async () => {
+              setSyncingCloud(true);
+              try {
+                const res = await syncLocalLibraryToCloudClient({
+                  favoriteTrackIds: favorites,
+                  localPlaylists,
+                });
+                showToast(
+                  `Synced ${res.syncedFavorites} favorites and ${res.syncedPlaylists} playlists to cloud.`,
+                  "success"
+                );
+              } finally {
+                setSyncingCloud(false);
+              }
+            }}
+            className="px-4 py-2 rounded-xl gm-surface hover:bg-white/10 text-xs font-semibold inline-flex items-center gap-1.5 text-emerald-300 disabled:opacity-60"
+          >
+            <CloudUpload className="h-3.5 w-3.5" />
+            {syncingCloud ? "Syncing..." : "Sync Local Library to Cloud"}
+          </button>
+        )}
 
         <div className="flex items-center gap-2 flex-wrap">
           {(

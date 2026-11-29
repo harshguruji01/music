@@ -35,6 +35,8 @@ interface PlayerContextValue {
   isShuffle: boolean;
   repeatMode: RepeatMode;
   playbackRate: number;
+  sleepTimerMinutes: number | null;
+  setSleepTimer: (minutes: number | null) => void;
   isFullScreenOpen: boolean;
   isQueueOpen: boolean;
   favorites: string[];
@@ -95,6 +97,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const [isShuffle, setIsShuffle] = useState(false);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>("off");
   const [playbackRate, setPlaybackRateState] = useState(1);
+  const [sleepTimerMinutes, setSleepTimerMinutes] = useState<number | null>(null);
+  const sleepTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isFullScreenOpen, setFullScreenOpen] = useState(false);
   const [isQueueOpen, setQueueOpen] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
@@ -700,6 +704,30 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     showToast("Listening history cleared", "info");
   }, [showToast]);
 
+  const setSleepTimer = useCallback(
+    (minutes: number | null) => {
+      if (sleepTimerRef.current) {
+        clearTimeout(sleepTimerRef.current);
+        sleepTimerRef.current = null;
+      }
+      setSleepTimerMinutes(minutes);
+      if (minutes && minutes > 0) {
+        showToast(`Sleep timer set for ${minutes} min`, "info");
+        sleepTimerRef.current = setTimeout(() => {
+          if (audioRef.current && !audioRef.current.paused) {
+            audioRef.current.pause();
+          }
+          setIsPlaying(false);
+          setSleepTimerMinutes(null);
+          showToast("Sleep timer paused playback", "info");
+        }, minutes * 60 * 1000);
+      } else {
+        showToast("Sleep timer cancelled", "info");
+      }
+    },
+    [showToast]
+  );
+
   const deleteLocalPlaylist = useCallback(
     (playlistId: string) => {
       setLocalPlaylists((prev) => {
@@ -798,6 +826,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       isShuffle,
       repeatMode,
       playbackRate,
+      sleepTimerMinutes,
+      setSleepTimer,
       isFullScreenOpen,
       isQueueOpen,
       favorites,
@@ -846,6 +876,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       isShuffle,
       repeatMode,
       playbackRate,
+      sleepTimerMinutes,
+      setSleepTimer,
       isFullScreenOpen,
       isQueueOpen,
       favorites,

@@ -561,3 +561,81 @@ export async function downloadAuthorizedTrackClient(
     return { ok: true };
   }
 }
+
+export async function syncLocalLibraryToCloudClient(params: {
+  favoriteTrackIds: string[];
+  localPlaylists: Array<{ title: string; description?: string; trackIds: string[] }>;
+}): Promise<{ syncedFavorites: number; syncedPlaylists: number }> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return { syncedFavorites: 0, syncedPlaylists: 0 };
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { syncedFavorites: 0, syncedPlaylists: 0 };
+
+  let syncedFavorites = 0;
+  for (const trackId of params.favoriteTrackIds) {
+    const { error } = await supabase
+      .from("user_favorites")
+      .upsert({ user_id: user.id, track_id: trackId }, { onConflict: "user_id,track_id" });
+    if (!error) syncedFavorites++;
+  }
+
+  let syncedPlaylists = 0;
+  for (const pl of params.localPlaylists) {
+    const slugBase = sanitizeText(pl.title, 80)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "playlist";
+    const slug = `${slugBase}-${user.id.slice(0, 6)}-${Math.random().toString(36).slice(2, 6)}`;
+    const { data: created, error } = await supabase
+      .from("user_playlists")
+      .insert({
+        user_id: user.id,
+        title: sanitizeText(pl.title, 120),
+        slug,
+        description: pl.description ? sanitizeText(pl.description, 400) : null,
+        is_public: false,
+      })
+      .select("id")
+      .maybeSingle();
+
+    if (!error && created?.id) {
+      syncedPlaylists++;
+      if (pl.trackIds.length > 0) {
+        const rows = pl.trackIds.map((trackId, idx) => ({
+          playlist_id: created.id,
+          track_id: trackId,
+          position: idx,
+        }));
+        await supabase.from("user_playlist_tracks").upsert(rows, {
+          onConflict: "playlist_id,track_id",
+        });
+      }
+    }
+  }
+
+  return { syncedFavorites, syncedPlaylists };
+}
+
+export async function submitContentReportClient(params: {
+  trackId: string;
+  reason: string;
+  details?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) return { ok: false, error: "Connection unavailable." };
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { error } = await supabase.from("content_reports").insert({
+    track_id: params.trackId,
+    reporter_user_id: user?.id || null,
+    reason: sanitizeText(params.reason, 120),
+    details: params.details ? sanitizeText(params.details, 1000) : null,
+    status: "OPEN",
+  });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
