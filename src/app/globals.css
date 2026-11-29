@@ -104,6 +104,29 @@
   border: 1px solid var(--gm-border);
 }
 
+.gm-ultra-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.01) 100%), var(--gm-glass);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+}
+
+html.light .gm-ultra-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(246, 247, 251, 0.86) 100%);
+}
+
+.gm-snap-row {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 0.5rem;
+}
+
+.gm-snap-row > * {
+  scroll-snap-align: start;
+  flex-shrink: 0;
+}
+
 .gm-scrollbar::-webkit-scrollbar {
   width: 6px;
   height: 6px;

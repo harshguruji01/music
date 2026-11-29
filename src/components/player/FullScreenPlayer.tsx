@@ -113,8 +113,18 @@ export function FullScreenPlayer({
           transition={{ type: "spring", damping: 28, stiffness: 260 }}
           className="fixed inset-0 z-[70] bg-[var(--gm-bg)] flex flex-col overflow-hidden"
         >
-          {/* Ambient rainbow aura */}
+          {/* Dynamic Ambient Artwork + Rainbow Aura */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            {currentTrack.cover_url && (
+              <Image
+                src={currentTrack.cover_url}
+                alt=""
+                fill
+                sizes="100vw"
+                className="object-cover opacity-25 blur-3xl scale-125"
+              />
+            )}
+            <div className="absolute inset-0 bg-[var(--gm-bg)]/65" />
             <div className="absolute -top-24 -left-24 h-96 w-96 rounded-full bg-blue-600/20 blur-[120px]" />
             <div className="absolute top-1/3 right-0 h-96 w-96 rounded-full bg-purple-600/20 blur-[120px]" />
             <div className="absolute -bottom-24 left-1/3 h-96 w-96 rounded-full bg-emerald-500/15 blur-[120px]" />

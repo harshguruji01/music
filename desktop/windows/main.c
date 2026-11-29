@@ -18,7 +18,7 @@ static int try_launch_browser(const wchar_t *exe_path, const wchar_t *profile_di
         cmd,
         2048,
         _TRUNCATE,
-        L"\"%s\" --app=https://music.webguruji.online/ --user-data-dir=\"%s\" --class=GuruMusic --no-first-run",
+        L"\"%s\" --app=https://music.webguruji.online/ --user-data-dir=\"%s\" --class=GuruMusic --no-first-run --autoplay-policy=no-user-gesture-required --enable-features=HardwareMediaKeyHandling",
         exe_path,
         profile_dir
     );

@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -30,10 +31,32 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var swipeRefresh: SwipeRefreshLayout
     private lateinit var progressBar: ProgressBar
+    private lateinit var splashLayout: LinearLayout
     private lateinit var offlineLayout: LinearLayout
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private val homeUrl = "https://music.webguruji.online/"
+
+    inner class GuruMusicBridge {
+        @JavascriptInterface
+        fun shareUrl(title: String, url: String) {
+            runOnUiThread {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, title)
+                    putExtra(Intent.EXTRA_TEXT, "$title — $url")
+                }
+                startActivity(Intent.createChooser(shareIntent, "Share via Guru Music"))
+            }
+        }
+
+        @JavascriptInterface
+        fun showToast(message: String) {
+            runOnUiThread {
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -51,6 +74,7 @@ class MainActivity : AppCompatActivity() {
         webView = findViewById(R.id.webView)
         swipeRefresh = findViewById(R.id.swipeRefresh)
         progressBar = findViewById(R.id.progressBar)
+        splashLayout = findViewById(R.id.splashLayout)
         offlineLayout = findViewById(R.id.offlineLayout)
         val retryButton: Button = findViewById(R.id.retryButton)
 
@@ -62,16 +86,16 @@ class MainActivity : AppCompatActivity() {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false
             allowFileAccess = true
             cacheMode = WebSettings.LOAD_DEFAULT
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             useWideViewPort = true
             loadWithOverviewMode = true
-            // Remove "; wv)" token so OAuth providers treat the embedded browser cleanly
             userAgentString = userAgentString.replace("; wv)", ")").replace("Version/4.0 ", "")
         }
+
+        webView.addJavascriptInterface(GuruMusicBridge(), "GuruMusicNative")
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -99,6 +123,13 @@ class MainActivity : AppCompatActivity() {
                 super.onPageFinished(view, url)
                 swipeRefresh.isRefreshing = false
                 progressBar.visibility = View.GONE
+                if (splashLayout.visibility == View.VISIBLE) {
+                    splashLayout.animate()
+                        .alpha(0f)
+                        .setDuration(220)
+                        .withEndAction { splashLayout.visibility = View.GONE }
+                        .start()
+                }
             }
 
             override fun onReceivedError(
@@ -108,6 +139,7 @@ class MainActivity : AppCompatActivity() {
             ) {
                 super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame == true) {
+                    splashLayout.visibility = View.GONE
                     offlineLayout.visibility = View.VISIBLE
                     swipeRefresh.isRefreshing = false
                 }
@@ -188,6 +220,7 @@ class MainActivity : AppCompatActivity() {
         } ?: homeUrl
 
         if (savedInstanceState != null) {
+            splashLayout.visibility = View.GONE
             webView.restoreState(savedInstanceState)
         } else {
             webView.loadUrl(targetUrl)

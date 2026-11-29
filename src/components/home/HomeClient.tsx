@@ -1,10 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
-import { ArrowRight, Compass, Headphones, Play, Sparkles } from "lucide-react";
+import { ArrowRight, Compass, Download, Headphones, Play, Sparkles } from "lucide-react";
 import type { Album, Artist, Genre, Playlist, SiteSettings, Track } from "@/types/music";
 import { usePlayer } from "@/context/PlayerContext";
 import { TrackCard } from "@/components/music/TrackCard";
@@ -72,12 +72,35 @@ export function HomeClient({
   playlists,
   genres,
 }: HomeClientProps) {
-  const { recentTracks, playQueue } = usePlayer();
+  const { recentTracks, playQueue, playTrack } = usePlayer();
   const policy = settings.public_download_policy;
+  const [activeMood, setActiveMood] = useState<string>("all");
 
   const startListeningList = trendingTracks.length > 0 ? trendingTracks : allTracks;
+  const spotlightTrack = startListeningList[0] || null;
   const recommendedTracks =
     featuredTracks.length > 0 ? featuredTracks : allTracks.slice(0, 12);
+
+  const moodChips = [
+    { id: "all", label: "All Sounds" },
+    { id: "hindi", label: "Hindi" },
+    { id: "english", label: "English" },
+    { id: "bollywood", label: "Bollywood" },
+    { id: "hip-hop-rap", label: "Hip-Hop & Rap" },
+    { id: "electronic-edm", label: "EDM" },
+    { id: "chill", label: "Chill" },
+    { id: "romantic", label: "Romantic" },
+    { id: "instrumental", label: "Instrumental" },
+  ];
+
+  const moodFilteredTracks = useMemo(() => {
+    if (activeMood === "all") return [];
+    return allTracks.filter(
+      (t) =>
+        t.genre?.slug === activeMood ||
+        t.language?.toLowerCase() === activeMood
+    );
+  }, [activeMood, allTracks]);
 
   const enabledMap = new Map(
     (settings.homepage_sections || []).map((s) => [s.key, s])
@@ -147,22 +170,131 @@ export function HomeClient({
                   Start Listening
                 </Link>
               )}
+
+              <Link
+                href="/downlaods/"
+                className="px-5 py-3 rounded-full gm-surface hover:bg-[var(--gm-surface-hover)] font-semibold text-xs inline-flex items-center gap-1.5 text-purple-300 transition-colors"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Get App (All OS)
+              </Link>
             </div>
           </div>
 
           <div className="hidden lg:flex flex-col items-center">
-            <div className="relative p-1.5 rounded-3xl gm-rainbow-border shadow-2xl shadow-blue-500/20">
-              <Image
-                src="/brand/guru-music-logo.png"
-                alt="Guru Music Official Logo"
-                width={220}
-                height={220}
-                className="rounded-2xl object-cover"
-                priority
-              />
-            </div>
+            {spotlightTrack ? (
+              <div className="w-60 gm-ultra-glass gm-rainbow-border rounded-3xl p-3.5 shadow-2xl shadow-purple-500/20 space-y-3">
+                <div className="relative aspect-square rounded-2xl overflow-hidden">
+                  <Image
+                    src={spotlightTrack.cover_url || "/brand/guru-music-logo.png"}
+                    alt={spotlightTrack.title}
+                    fill
+                    sizes="220px"
+                    className="object-cover"
+                    priority
+                  />
+                  <button
+                    type="button"
+                    onClick={() => playTrack(spotlightTrack, startListeningList)}
+                    aria-label={`Play spotlight ${spotlightTrack.title}`}
+                    className="absolute bottom-2.5 right-2.5 h-10 w-10 rounded-full gm-rainbow-gradient text-white flex items-center justify-center shadow-xl hover:scale-105 transition-transform"
+                  >
+                    <Play className="h-4 w-4 fill-current ml-0.5" />
+                  </button>
+                </div>
+                <div className="px-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-purple-300">
+                    Spotlight Track
+                  </p>
+                  <Link
+                    href={`/songs/${encodeURIComponent(spotlightTrack.slug)}/`}
+                    className="text-sm font-bold truncate block hover:underline"
+                  >
+                    {spotlightTrack.title}
+                  </Link>
+                  <p className="text-xs text-[var(--gm-text-muted)] truncate">
+                    {spotlightTrack.artist?.name || "HarshGuruJi"}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="relative p-1.5 rounded-3xl gm-rainbow-border shadow-2xl shadow-blue-500/20">
+                <Image
+                  src="/brand/guru-music-logo.png"
+                  alt="Guru Music Official Logo"
+                  width={220}
+                  height={220}
+                  className="rounded-2xl object-cover"
+                  priority
+                />
+              </div>
+            )}
           </div>
         </div>
+      </section>
+
+      {/* Interactive Quick Mood & Language Filter Chips */}
+      <section className="space-y-4">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 gm-scrollbar">
+          {moodChips.map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={() => setActiveMood(chip.id)}
+              className={`px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
+                activeMood === chip.id
+                  ? "gm-rainbow-gradient text-white shadow-md shadow-purple-500/20"
+                  : "gm-surface text-[var(--gm-text-muted)] hover:text-[var(--gm-text)]"
+              }`}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+
+        {activeMood !== "all" && (
+          <div className="gm-surface rounded-3xl p-5 space-y-4">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-base font-bold">
+                {moodChips.find((m) => m.id === activeMood)?.label} Picks ({moodFilteredTracks.length})
+              </h2>
+              <div className="flex items-center gap-2">
+                {moodFilteredTracks.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => playQueue(moodFilteredTracks, 0, false)}
+                    className="px-3.5 py-1.5 rounded-full gm-rainbow-gradient text-white text-xs font-bold inline-flex items-center gap-1"
+                  >
+                    <Play className="h-3 w-3 fill-current" /> Play All
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveMood("all")}
+                  className="text-xs text-[var(--gm-text-muted)] hover:text-white"
+                >
+                  Reset
+                </button>
+              </div>
+            </div>
+            {moodFilteredTracks.length === 0 ? (
+              <p className="text-xs text-[var(--gm-text-muted)]">
+                No published songs in this mood yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+                {moodFilteredTracks.slice(0, 12).map((t) => (
+                  <TrackCard
+                    key={t.id}
+                    track={t}
+                    contextQueue={moodFilteredTracks}
+                    downloadPolicy={policy}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Genre Quick Strip */}

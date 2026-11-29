@@ -91,7 +91,7 @@ export function BottomPlayer({
     <div
       role="region"
       aria-label="Global music player"
-      className="fixed bottom-14 md:bottom-0 left-0 right-0 z-40 gm-glass border-t border-[var(--gm-border)] px-3 md:px-5 py-2 md:py-2.5"
+      className="fixed bottom-14 md:bottom-3 left-0 right-0 md:left-4 md:right-4 z-40 gm-ultra-glass border-t md:border border-[var(--gm-border)] md:rounded-2xl md:shadow-2xl md:shadow-black/50 px-3 md:px-5 py-2 md:py-2.5"
     >
       {/* Interactive top progress line for mobile & quick glance */}
       <div className="md:hidden absolute top-0 left-0 right-0 h-0.5 bg-white/10">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Apple,
   CheckCircle2,
@@ -8,6 +8,7 @@ import {
   Laptop,
   Monitor,
   Smartphone,
+  Sparkles,
   Terminal,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -120,8 +121,34 @@ const PACKAGES: PlatformPackage[] = [
   },
 ];
 
+function detectVisitorOs(): Exclude<CategoryId, "all"> | null {
+  if (typeof navigator === "undefined") return null;
+  const ua = navigator.userAgent.toLowerCase();
+  if (ua.includes("android")) return "android";
+  if (ua.includes("win")) return "windows";
+  if (ua.includes("mac os") || ua.includes("macintosh")) return "macos";
+  if (ua.includes("linux") || ua.includes("x11")) return "linux";
+  return null;
+}
+
 export default function DownloadsCenterPage() {
   const [selected, setSelected] = useState<CategoryId>("all");
+  const [detectedOs, setDetectedOs] = useState<Exclude<CategoryId, "all"> | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) setDetectedOs(detectVisitorOs());
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const recommendedPkg = useMemo(
+    () => (detectedOs ? PACKAGES.find((p) => p.id === detectedOs) || null : null),
+    [detectedOs]
+  );
 
   const visiblePackages =
     selected === "all" ? PACKAGES : PACKAGES.filter((p) => p.id === selected);
@@ -132,7 +159,7 @@ export default function DownloadsCenterPage() {
         <div className="space-y-2 max-w-2xl">
           <div className="inline-flex items-center gap-2 text-xs font-bold text-purple-300 uppercase tracking-wider">
             <Laptop className="h-4 w-4" />
-            <span>Official Guru Music Apps</span>
+            <span>Official Guru Music Ultra Apps • v2.0</span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
             Download Guru Music
@@ -145,6 +172,28 @@ export default function DownloadsCenterPage() {
           <BrandLogo variant="compact" />
         </div>
       </div>
+
+      {recommendedPkg && (
+        <div className="gm-ultra-glass gm-rainbow-border rounded-3xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 inline-flex items-center gap-1.5">
+              <Sparkles className="h-3.5 w-3.5" />
+              Recommended for Your Device
+            </p>
+            <p className="text-base font-black">
+              {recommendedPkg.name} ({recommendedPkg.fileName} • {recommendedPkg.fileSize})
+            </p>
+          </div>
+          <a
+            href={recommendedPkg.downloadHref}
+            download={recommendedPkg.fileName}
+            className="px-5 py-3 rounded-2xl gm-rainbow-gradient text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-lg shadow-purple-500/25 shrink-0"
+          >
+            <Download className="h-4 w-4" />
+            Download Now
+          </a>
+        </div>
+      )}
 
       {/* Category Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2">

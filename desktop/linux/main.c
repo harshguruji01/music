@@ -39,6 +39,9 @@ int main(void) {
                 profile_arg,
                 "--class=GuruMusic",
                 "--no-first-run",
+                "--ozone-platform-hint=auto",
+                "--autoplay-policy=no-user-gesture-required",
+                "--enable-features=HardwareMediaKeyHandling",
                 (char *)NULL
             );
         }

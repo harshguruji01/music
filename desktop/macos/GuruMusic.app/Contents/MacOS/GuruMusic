@@ -5,10 +5,17 @@ PROFILE="$HOME/Library/Application Support/GuruMusic"
 for APP in \
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
   "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge" \
-  "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+  "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" \
+  "/Applications/Arc.app/Contents/MacOS/Arc" \
+  "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi"
 do
   if [ -x "$APP" ]; then
-    exec "$APP" --app="$URL" --user-data-dir="$PROFILE" --no-first-run >/dev/null 2>&1 &
+    exec "$APP" \
+      --app="$URL" \
+      --user-data-dir="$PROFILE" \
+      --no-first-run \
+      --autoplay-policy=no-user-gesture-required \
+      --enable-features=HardwareMediaKeyHandling >/dev/null 2>&1 &
     exit 0
   fi
 done
