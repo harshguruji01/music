@@ -11,7 +11,7 @@ export default function ArtistsPage() {
 
   useEffect(() => {
     let active = true;
-    getPublishedArtistsClient(60)
+    getPublishedArtistsClient(300)
       .then((a) => {
         if (active) setArtists(a);
       })

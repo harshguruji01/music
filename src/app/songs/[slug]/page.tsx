@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SongSlugView } from "@/components/music/SongSlugView";
 import { BRAND_CONFIG, getSupabaseConfigValues } from "@/lib/supabase/config";
+import { getAllRepoTracks } from "@/lib/repo-catalog";
 
 export const dynamicParams = false;
 
@@ -12,6 +13,13 @@ interface StaticTrackRow {
 }
 
 async function fetchPublishedTrackSlugs(): Promise<StaticTrackRow[]> {
+  const repoRows: StaticTrackRow[] = getAllRepoTracks().map((t) => ({
+    slug: t.slug,
+    title: t.title,
+    description: t.description,
+    cover_url: t.cover_url,
+  }));
+
   try {
     const { url, anonKey } = getSupabaseConfigValues();
     const res = await fetch(
@@ -23,11 +31,20 @@ async function fetchPublishedTrackSlugs(): Promise<StaticTrackRow[]> {
         },
       }
     );
-    if (!res.ok) return [];
-    const data = (await res.json()) as StaticTrackRow[];
-    return Array.isArray(data) ? data.filter((r) => Boolean(r.slug)) : [];
+    const dbRows = res.ok
+      ? ((await res.json()) as StaticTrackRow[]).filter((r) => Boolean(r.slug))
+      : [];
+    const seen = new Set<string>();
+    const combined: StaticTrackRow[] = [];
+    for (const row of [...dbRows, ...repoRows]) {
+      if (row.slug && !seen.has(row.slug)) {
+        seen.add(row.slug);
+        combined.push(row);
+      }
+    }
+    return combined;
   } catch {
-    return [];
+    return repoRows;
   }
 }
 

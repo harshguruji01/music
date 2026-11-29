@@ -29,6 +29,7 @@ const MANAGED_DIRS = [
   "playlists",
   "profile",
   "recent",
+  "repo-music",
   "search",
   "songs",
   "studio",

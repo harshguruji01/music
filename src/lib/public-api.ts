@@ -3,6 +3,20 @@
 import { getSupabaseBrowserClient } from "./supabase/client";
 import { BRAND_CONFIG, isSupabasePublicConfigured } from "./supabase/config";
 import { sanitizeFilename, sanitizeText } from "./security";
+import {
+  getAllRepoAlbums,
+  getAllRepoArtists,
+  getAllRepoTracks,
+  getRepoAlbumBySlug,
+  getRepoArtistBySlug,
+  getRepoTrackBySlug,
+  isRepoCatalogTrackId,
+  isUuidString,
+  mergeUniqueByKey,
+  resolveRepoTracksByIds,
+  searchRepoCatalog,
+  sortAndFilterTracks,
+} from "./repo-catalog";
 import type { Album, Artist, Genre, Playlist, SiteSettings, Track } from "@/types/music";
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -96,152 +110,233 @@ export async function getPublishedTracksClient(options?: {
   genreSlug?: string;
   sortBy?: "recent" | "trending" | "title";
 }): Promise<Track[]> {
-  if (!isSupabasePublicConfigured()) return [];
-  try {
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) return [];
+  let supabaseTracks: Track[] = [];
+  if (isSupabasePublicConfigured()) {
+    try {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        let query = supabase
+          .from("tracks")
+          .select(TRACK_SELECT)
+          .eq("is_published", true);
 
-    let query = supabase
-      .from("tracks")
-      .select(TRACK_SELECT)
-      .eq("is_published", true);
+        if (options?.featuredOnly) query = query.eq("is_featured", true);
 
-    if (options?.featuredOnly) query = query.eq("is_featured", true);
+        if (options?.sortBy === "trending") {
+          query = query.order("play_count", { ascending: false }).order("created_at", { ascending: false });
+        } else if (options?.sortBy === "title") {
+          query = query.order("title", { ascending: true });
+        } else {
+          query = query.order("created_at", { ascending: false });
+        }
 
-    if (options?.sortBy === "trending") {
-      query = query.order("play_count", { ascending: false }).order("created_at", { ascending: false });
-    } else if (options?.sortBy === "title") {
-      query = query.order("title", { ascending: true });
-    } else {
-      query = query.order("created_at", { ascending: false });
+        const { data, error } = await query.limit(500);
+        if (!error && data) {
+          supabaseTracks = data as unknown as Track[];
+        }
+      }
+    } catch {
+      supabaseTracks = [];
     }
-
-    if (options?.limit) query = query.limit(options.limit);
-
-    const { data, error } = await query;
-    if (error || !data) return [];
-
-    let tracks = data as unknown as Track[];
-    if (options?.genreSlug) {
-      tracks = tracks.filter((t) => t.genre?.slug === options.genreSlug);
-    }
-    return tracks;
-  } catch {
-    return [];
   }
+
+  const merged = mergeUniqueByKey(supabaseTracks, getAllRepoTracks(), (t) => t.slug);
+  return sortAndFilterTracks(merged, options);
 }
 
 export async function getPublishedTrackBySlugClient(slug: string): Promise<{ track: Track | null; related: Track[] }> {
-  if (!isSupabasePublicConfigured() || !slug) return { track: null, related: [] };
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) return { track: null, related: [] };
+  if (!slug) return { track: null, related: [] };
+  const repoMatch = getRepoTrackBySlug(slug);
 
-  const { data } = await supabase
-    .from("tracks")
-    .select(TRACK_SELECT)
-    .eq("slug", slug)
-    .eq("is_published", true)
-    .maybeSingle();
+  let dbTrack: Track | null = null;
+  let dbRelated: Track[] = [];
+  if (isSupabasePublicConfigured()) {
+    try {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { data } = await supabase
+          .from("tracks")
+          .select(TRACK_SELECT)
+          .eq("slug", slug)
+          .eq("is_published", true)
+          .maybeSingle();
 
-  if (!data) return { track: null, related: [] };
-  const track = data as unknown as Track;
+        if (data) {
+          dbTrack = data as unknown as Track;
+          let relatedQuery = supabase
+            .from("tracks")
+            .select(TRACK_SELECT)
+            .eq("is_published", true)
+            .neq("id", dbTrack.id)
+            .limit(8);
+          if (dbTrack.genre_id) relatedQuery = relatedQuery.eq("genre_id", dbTrack.genre_id);
+          const { data: relatedData } = await relatedQuery;
+          dbRelated = (relatedData || []) as unknown as Track[];
+        }
+      }
+    } catch {
+      dbTrack = null;
+    }
+  }
 
-  let relatedQuery = supabase
-    .from("tracks")
-    .select(TRACK_SELECT)
-    .eq("is_published", true)
-    .neq("id", track.id)
-    .limit(8);
-  if (track.genre_id) relatedQuery = relatedQuery.eq("genre_id", track.genre_id);
+  const track = dbTrack || repoMatch.track;
+  if (!track) return { track: null, related: [] };
 
-  const { data: relatedData } = await relatedQuery;
-  return { track, related: (relatedData || []) as unknown as Track[] };
+  const repoRelatedFallback =
+    repoMatch.related.length > 0
+      ? repoMatch.related
+      : sortAndFilterTracks(
+          getAllRepoTracks().filter(
+            (t) =>
+              t.id !== track.id &&
+              (!track.genre?.slug || t.genre?.slug === track.genre.slug)
+          ),
+          { sortBy: "trending", limit: 8 }
+        );
+  const related = mergeUniqueByKey(dbRelated, repoRelatedFallback, (t) => t.slug).slice(0, 8);
+  return { track, related };
 }
 
 export async function getPublishedArtistsClient(limit = 60): Promise<Artist[]> {
-  if (!isSupabasePublicConfigured()) return [];
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) return [];
-  const { data } = await supabase
-    .from("artists")
-    .select("*")
-    .eq("is_published", true)
-    .order("is_featured", { ascending: false })
-    .order("monthly_listeners", { ascending: false })
-    .limit(limit);
-  return (data || []) as Artist[];
+  let dbArtists: Artist[] = [];
+  if (isSupabasePublicConfigured()) {
+    try {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { data } = await supabase
+          .from("artists")
+          .select("*")
+          .eq("is_published", true)
+          .order("is_featured", { ascending: false })
+          .order("monthly_listeners", { ascending: false })
+          .limit(Math.max(limit, 200));
+        dbArtists = (data || []) as Artist[];
+      }
+    } catch {
+      dbArtists = [];
+    }
+  }
+  const merged = mergeUniqueByKey(dbArtists, getAllRepoArtists(), (a) => a.slug);
+  merged.sort(
+    (a, b) =>
+      Number(b.is_featured) - Number(a.is_featured) ||
+      (b.monthly_listeners || 0) - (a.monthly_listeners || 0)
+  );
+  return merged.slice(0, limit);
 }
 
 export async function getPublishedArtistBySlugClient(slug: string): Promise<{ artist: Artist | null; tracks: Track[]; albums: Album[] }> {
-  if (!isSupabasePublicConfigured() || !slug) return { artist: null, tracks: [], albums: [] };
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) return { artist: null, tracks: [], albums: [] };
+  if (!slug) return { artist: null, tracks: [], albums: [] };
+  const repoRes = getRepoArtistBySlug(slug);
 
-  const { data: artist } = await supabase
-    .from("artists")
-    .select("*")
-    .eq("slug", slug)
-    .eq("is_published", true)
-    .maybeSingle();
+  let dbArtist: Artist | null = null;
+  let dbTracks: Track[] = [];
+  let dbAlbums: Album[] = [];
+
+  if (isSupabasePublicConfigured()) {
+    try {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { data: artist } = await supabase
+          .from("artists")
+          .select("*")
+          .eq("slug", slug)
+          .eq("is_published", true)
+          .maybeSingle();
+        if (artist) {
+          dbArtist = artist as Artist;
+          const [{ data: tracks }, { data: albums }] = await Promise.all([
+            supabase
+              .from("tracks")
+              .select(TRACK_SELECT)
+              .eq("artist_id", artist.id)
+              .eq("is_published", true)
+              .order("play_count", { ascending: false }),
+            supabase
+              .from("albums")
+              .select("*, artist:artists(id, name, slug, image_url)")
+              .eq("artist_id", artist.id)
+              .eq("is_published", true)
+              .order("release_date", { ascending: false }),
+          ]);
+          dbTracks = (tracks || []) as unknown as Track[];
+          dbAlbums = (albums || []) as unknown as Album[];
+        }
+      }
+    } catch {
+      dbArtist = null;
+    }
+  }
+
+  const artist = dbArtist || repoRes.artist;
   if (!artist) return { artist: null, tracks: [], albums: [] };
 
-  const [{ data: tracks }, { data: albums }] = await Promise.all([
-    supabase
-      .from("tracks")
-      .select(TRACK_SELECT)
-      .eq("artist_id", artist.id)
-      .eq("is_published", true)
-      .order("play_count", { ascending: false }),
-    supabase
-      .from("albums")
-      .select("*, artist:artists(id, name, slug, image_url)")
-      .eq("artist_id", artist.id)
-      .eq("is_published", true)
-      .order("release_date", { ascending: false }),
-  ]);
-
   return {
-    artist: artist as Artist,
-    tracks: (tracks || []) as unknown as Track[],
-    albums: (albums || []) as unknown as Album[],
+    artist,
+    tracks: mergeUniqueByKey(dbTracks, repoRes.tracks, (t) => t.slug),
+    albums: mergeUniqueByKey(dbAlbums, repoRes.albums, (al) => al.slug),
   };
 }
 
 export async function getPublishedAlbumsClient(limit = 60): Promise<Album[]> {
-  if (!isSupabasePublicConfigured()) return [];
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) return [];
-  const { data } = await supabase
-    .from("albums")
-    .select("*, artist:artists(id, name, slug, image_url)")
-    .eq("is_published", true)
-    .order("is_featured", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  return (data || []) as unknown as Album[];
+  let dbAlbums: Album[] = [];
+  if (isSupabasePublicConfigured()) {
+    try {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { data } = await supabase
+          .from("albums")
+          .select("*, artist:artists(id, name, slug, image_url)")
+          .eq("is_published", true)
+          .order("is_featured", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(Math.max(limit, 200));
+        dbAlbums = (data || []) as unknown as Album[];
+      }
+    } catch {
+      dbAlbums = [];
+    }
+  }
+  const merged = mergeUniqueByKey(dbAlbums, getAllRepoAlbums(), (al) => al.slug);
+  merged.sort((a, b) => Number(b.is_featured) - Number(a.is_featured));
+  return merged.slice(0, limit);
 }
 
 export async function getPublishedAlbumBySlugClient(slug: string): Promise<{ album: Album | null; tracks: Track[] }> {
-  if (!isSupabasePublicConfigured() || !slug) return { album: null, tracks: [] };
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) return { album: null, tracks: [] };
+  if (!slug) return { album: null, tracks: [] };
+  const repoRes = getRepoAlbumBySlug(slug);
 
-  const { data: album } = await supabase
-    .from("albums")
-    .select("*, artist:artists(id, name, slug, image_url)")
-    .eq("slug", slug)
-    .eq("is_published", true)
-    .maybeSingle();
+  let dbAlbum: Album | null = null;
+  let dbTracks: Track[] = [];
+  if (isSupabasePublicConfigured()) {
+    try {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { data: album } = await supabase
+          .from("albums")
+          .select("*, artist:artists(id, name, slug, image_url)")
+          .eq("slug", slug)
+          .eq("is_published", true)
+          .maybeSingle();
+        if (album) {
+          dbAlbum = album as unknown as Album;
+          const { data: tracks } = await supabase
+            .from("tracks")
+            .select(TRACK_SELECT)
+            .eq("album_id", album.id)
+            .eq("is_published", true)
+            .order("created_at", { ascending: true });
+          dbTracks = (tracks || []) as unknown as Track[];
+        }
+      }
+    } catch {
+      dbAlbum = null;
+    }
+  }
+
+  const album = dbAlbum || repoRes.album;
   if (!album) return { album: null, tracks: [] };
-
-  const { data: tracks } = await supabase
-    .from("tracks")
-    .select(TRACK_SELECT)
-    .eq("album_id", album.id)
-    .eq("is_published", true)
-    .order("created_at", { ascending: true });
-
-  return { album: album as unknown as Album, tracks: (tracks || []) as unknown as Track[] };
+  return { album, tracks: mergeUniqueByKey(dbTracks, repoRes.tracks, (t) => t.slug) };
 }
 
 export async function getGenresClient(): Promise<Genre[]> {
@@ -300,15 +395,32 @@ export async function getPublishedPlaylistBySlugClient(slug: string): Promise<{ 
 }
 
 export async function resolvePublishedTracksByIdsClient(ids: string[]): Promise<Track[]> {
-  if (!isSupabasePublicConfigured() || ids.length === 0) return [];
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) return [];
-  const { data } = await supabase
-    .from("tracks")
-    .select(TRACK_SELECT)
-    .in("id", ids.slice(0, 60))
-    .eq("is_published", true);
-  return (data || []) as unknown as Track[];
+  if (ids.length === 0) return [];
+  const repoResolved = resolveRepoTracksByIds(ids);
+  const dbIds = ids.filter(isUuidString).slice(0, 60);
+
+  let dbResolved: Track[] = [];
+  if (isSupabasePublicConfigured() && dbIds.length > 0) {
+    try {
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { data } = await supabase
+          .from("tracks")
+          .select(TRACK_SELECT)
+          .in("id", dbIds)
+          .eq("is_published", true);
+        dbResolved = (data || []) as unknown as Track[];
+      }
+    } catch {
+      dbResolved = [];
+    }
+  }
+
+  const byId = new Map<string, Track>();
+  for (const t of [...dbResolved, ...repoResolved]) {
+    if (!byId.has(t.id)) byId.set(t.id, t);
+  }
+  return ids.map((id) => byId.get(id)).filter((t): t is Track => Boolean(t));
 }
 
 export async function searchPublishedCatalogClient(opts: {
@@ -320,28 +432,37 @@ export async function searchPublishedCatalogClient(opts: {
   const rawQuery = sanitizeText(opts.q || "", 100);
   const type = opts.type || "all";
   const limit = opts.limit || 24;
+  const shouldSearch = (target: string) => type === "all" || type === target;
+  const repoResults = searchRepoCatalog({ q: rawQuery, type, genreSlug: opts.genreSlug, limit });
+
+  const matchedDefaultGenres = rawQuery
+    ? DEFAULT_GENRES.filter((g) => g.name.toLowerCase().includes(rawQuery.toLowerCase()))
+    : DEFAULT_GENRES;
 
   if (!isSupabasePublicConfigured()) {
-    const matchedGenres = rawQuery
-      ? DEFAULT_GENRES.filter((g) => g.name.toLowerCase().includes(rawQuery.toLowerCase()))
-      : DEFAULT_GENRES;
     return {
       query: rawQuery,
-      tracks: [] as Track[],
-      artists: [] as Artist[],
-      albums: [] as Album[],
+      tracks: repoResults.tracks,
+      artists: repoResults.artists,
+      albums: repoResults.albums,
       playlists: [] as Playlist[],
-      genres: type === "all" || type === "genres" ? matchedGenres : [],
+      genres: shouldSearch("genres") ? matchedDefaultGenres : [],
     };
   }
 
   const supabase = getSupabaseBrowserClient();
   if (!supabase) {
-    return { query: rawQuery, tracks: [], artists: [], albums: [], playlists: [], genres: [] };
+    return {
+      query: rawQuery,
+      tracks: repoResults.tracks,
+      artists: repoResults.artists,
+      albums: repoResults.albums,
+      playlists: [] as Playlist[],
+      genres: shouldSearch("genres") ? matchedDefaultGenres : [],
+    };
   }
 
   const likePattern = rawQuery ? `%${rawQuery.replace(/[%_]/g, "")}%` : null;
-  const shouldSearch = (target: string) => type === "all" || type === target;
 
   const [tracksRes, artistsRes, albumsRes, playlistsRes, genresRes] = await Promise.all([
     shouldSearch("songs")
@@ -401,8 +522,8 @@ export async function searchPublishedCatalogClient(opts: {
       : Promise.resolve({ data: [] }),
   ]);
 
-  let tracks = (tracksRes.data || []) as unknown as Track[];
-  if (likePattern && shouldSearch("songs") && tracks.length < limit) {
+  let dbTracks = (tracksRes.data || []) as unknown as Track[];
+  if (likePattern && shouldSearch("songs") && dbTracks.length < limit) {
     const artistIds = ((artistsRes.data || []) as Artist[]).map((a) => a.id);
     if (artistIds.length > 0) {
       const { data: artistTracks } = await supabase
@@ -411,10 +532,10 @@ export async function searchPublishedCatalogClient(opts: {
         .eq("is_published", true)
         .in("artist_id", artistIds)
         .limit(limit);
-      const seen = new Set(tracks.map((t) => t.id));
+      const seen = new Set(dbTracks.map((t) => t.id));
       for (const t of (artistTracks || []) as unknown as Track[]) {
         if (!seen.has(t.id)) {
-          tracks.push(t);
+          dbTracks.push(t);
           seen.add(t.id);
         }
       }
@@ -422,16 +543,27 @@ export async function searchPublishedCatalogClient(opts: {
   }
 
   if (opts.genreSlug) {
-    tracks = tracks.filter((t) => t.genre?.slug === opts.genreSlug);
+    dbTracks = dbTracks.filter((t) => t.genre?.slug === opts.genreSlug);
   }
+
+  const tracks = mergeUniqueByKey(dbTracks, repoResults.tracks, (t) => t.slug).slice(0, Math.max(limit, 48));
+  const artists = mergeUniqueByKey((artistsRes.data || []) as Artist[], repoResults.artists, (a) => a.slug).slice(0, limit);
+  const albums = mergeUniqueByKey((albumsRes.data || []) as unknown as Album[], repoResults.albums, (al) => al.slug).slice(0, limit);
+  const genres = (
+    genresRes.data && genresRes.data.length > 0
+      ? genresRes.data
+      : shouldSearch("genres")
+        ? matchedDefaultGenres
+        : []
+  ) as Genre[];
 
   return {
     query: rawQuery,
     tracks,
-    artists: (artistsRes.data || []) as Artist[],
-    albums: (albumsRes.data || []) as unknown as Album[],
+    artists,
+    albums,
     playlists: (playlistsRes.data || []) as Playlist[],
-    genres: (genresRes.data && genresRes.data.length > 0 ? genresRes.data : []) as Genre[],
+    genres,
   };
 }
 
@@ -452,7 +584,7 @@ export async function getCloudFavoritesClient(): Promise<string[]> {
 }
 
 export async function syncCloudFavoriteClient(trackId: string, favorited: boolean): Promise<void> {
-  if (!isSupabasePublicConfigured()) return;
+  if (!isSupabasePublicConfigured() || isRepoCatalogTrackId(trackId)) return;
   const supabase = getSupabaseBrowserClient();
   if (!supabase) return;
   const {
@@ -500,7 +632,7 @@ export async function getCloudListeningHistoryClient(limit = 40): Promise<Track[
 }
 
 export async function recordTrackPlayClient(trackId: string): Promise<void> {
-  if (!isSupabasePublicConfigured()) return;
+  if (!isSupabasePublicConfigured() || isRepoCatalogTrackId(trackId)) return;
   const supabase = getSupabaseBrowserClient();
   if (!supabase) return;
   await supabase.rpc("record_play_event", {
@@ -520,19 +652,21 @@ export async function downloadAuthorizedTrackClient(
     return { ok: false, error: "Downloads are not enabled for this track." };
   }
 
-  const supabase = getSupabaseBrowserClient();
-  if (supabase) {
-    const { data: allowed } = await supabase.rpc("record_download_event", {
-      target_track_id: track.id,
-    });
-    if (allowed === false) {
-      return { ok: false, error: "Download permission denied." };
+  if (!isRepoCatalogTrackId(track.id)) {
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      const { data: allowed } = await supabase.rpc("record_download_event", {
+        target_track_id: track.id,
+      });
+      if (allowed === false) {
+        return { ok: false, error: "Download permission denied." };
+      }
     }
   }
 
   const artistName = track.artist?.name;
   const baseName = artistName ? `${artistName} - ${track.title}` : track.title;
-  const extMatch = (track.audio_path || track.audio_url).match(/\.(mp3|m4a|wav|ogg)/i);
+  const extMatch = (track.audio_path || track.audio_url).match(/\.(mp3|m4a|mp4|wav|ogg)/i);
   const ext = extMatch ? extMatch[0].toLowerCase() : ".mp3";
   const filename = `${sanitizeFilename(baseName)}${ext}`;
 
@@ -574,7 +708,7 @@ export async function syncLocalLibraryToCloudClient(params: {
   if (!user) return { syncedFavorites: 0, syncedPlaylists: 0 };
 
   let syncedFavorites = 0;
-  for (const trackId of params.favoriteTrackIds) {
+  for (const trackId of params.favoriteTrackIds.filter(isUuidString)) {
     const { error } = await supabase
       .from("user_favorites")
       .upsert({ user_id: user.id, track_id: trackId }, { onConflict: "user_id,track_id" });
@@ -602,8 +736,9 @@ export async function syncLocalLibraryToCloudClient(params: {
 
     if (!error && created?.id) {
       syncedPlaylists++;
-      if (pl.trackIds.length > 0) {
-        const rows = pl.trackIds.map((trackId, idx) => ({
+      const dbTrackIds = pl.trackIds.filter(isUuidString);
+      if (dbTrackIds.length > 0) {
+        const rows = dbTrackIds.map((trackId, idx) => ({
           playlist_id: created.id,
           track_id: trackId,
           position: idx,
@@ -623,6 +758,12 @@ export async function submitContentReportClient(params: {
   reason: string;
   details?: string;
 }): Promise<{ ok: boolean; error?: string }> {
+  if (isRepoCatalogTrackId(params.trackId)) {
+    return {
+      ok: false,
+      error: "Built-in repository tracks can be reported via the repository issue tracker.",
+    };
+  }
   const supabase = getSupabaseBrowserClient();
   if (!supabase) return { ok: false, error: "Connection unavailable." };
   const {

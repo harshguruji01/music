@@ -11,7 +11,7 @@ export default function AlbumsPage() {
 
   useEffect(() => {
     let active = true;
-    getPublishedAlbumsClient(60)
+    getPublishedAlbumsClient(200)
       .then((a) => {
         if (active) setAlbums(a);
       })

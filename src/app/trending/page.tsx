@@ -14,7 +14,7 @@ export default function TrendingPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      getPublishedTracksClient({ limit: 100, sortBy: "trending" }),
+      getPublishedTracksClient({ limit: 300, sortBy: "trending" }),
       getSiteSettingsClient(),
     ])
       .then(([t, s]) => {

@@ -30,7 +30,7 @@ export default function HomePage() {
     let active = true;
     Promise.all([
       getSiteSettingsClient(),
-      getPublishedTracksClient({ limit: 100, sortBy: "recent" }),
+      getPublishedTracksClient({ limit: 500, sortBy: "recent" }),
       getPublishedTracksClient({ limit: 12, sortBy: "trending" }),
       getPublishedTracksClient({ limit: 12, featuredOnly: true }),
       getPublishedArtistsClient(12),

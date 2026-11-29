@@ -14,7 +14,7 @@ export default function RecentPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      getPublishedTracksClient({ limit: 100, sortBy: "recent" }),
+      getPublishedTracksClient({ limit: 300, sortBy: "recent" }),
       getSiteSettingsClient(),
     ])
       .then(([t, s]) => {

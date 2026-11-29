@@ -21,7 +21,7 @@ function GenreViewInner() {
     let active = true;
     Promise.all([
       getGenresClient(),
-      getPublishedTracksClient({ genreSlug: slug, limit: 150 }),
+      getPublishedTracksClient({ genreSlug: slug, limit: 300 }),
       getSiteSettingsClient(),
     ])
       .then(([genres, tr, s]) => {

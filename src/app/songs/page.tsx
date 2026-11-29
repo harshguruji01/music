@@ -14,7 +14,7 @@ export default function AllSongsPage() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      getPublishedTracksClient({ limit: 200, sortBy: "recent" }),
+      getPublishedTracksClient({ limit: 500, sortBy: "recent" }),
       getSiteSettingsClient(),
     ])
       .then(([t, s]) => {

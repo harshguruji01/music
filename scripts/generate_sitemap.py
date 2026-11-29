@@ -165,6 +165,28 @@ def build_sitemap_xml(site_url: str, sb_url: str, sb_key: str) -> tuple[str, int
             lastmod = normalize_lastmod(row.get("updated_at"), now_iso)
             add_entry(loc, lastmod, freq, prio)
 
+    repo_catalog_path = Path(__file__).resolve().parent.parent / "src" / "data" / "repo-catalog.json"
+    if repo_catalog_path.exists():
+        try:
+            catalog = json.loads(repo_catalog_path.read_text(encoding="utf-8"))
+            repo_sources = [
+                ("tracks", "/songs/", "weekly", "0.8"),
+                ("artists", "/artists/view/?slug=", "weekly", "0.7"),
+                ("albums", "/albums/view/?slug=", "weekly", "0.7"),
+            ]
+            for key, prefix, freq, prio in repo_sources:
+                for row in catalog.get(key, []):
+                    slug = str(row.get("slug") or "").strip()
+                    if not slug:
+                        continue
+                    encoded_slug = urllib.parse.quote(slug, safe="-_")
+                    suffix = "/" if prefix == "/songs/" else ""
+                    loc = f"{site_url}{prefix}{encoded_slug}{suffix}"
+                    lastmod = normalize_lastmod(row.get("updated_at"), now_iso)
+                    add_entry(loc, lastmod, freq, prio)
+        except Exception as exc:
+            print(f"[sitemap] Warning: could not read repo-catalog.json: {exc}", file=sys.stderr)
+
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
