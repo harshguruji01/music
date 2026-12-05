@@ -36,18 +36,27 @@ export const metadata: Metadata = {
     "Hip-Hop",
     "Independent Artists",
   ],
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+    },
+  },
   openGraph: {
     type: "website",
     url: BRAND_CONFIG.siteUrl,
     title: `${BRAND_CONFIG.name} — ${BRAND_CONFIG.tagline}`,
     description: "Discover your sound. Explore your world. Feel every beat.",
-    siteName: BRAND_CONFIG.name,
+    siteName: "HarshGuruJi",
     images: [
       {
-        url: "/brand/guru-music-logo.png",
-        width: 1254,
-        height: 1254,
-        alt: "Guru Music by HarshGuruJi",
+        url: "/harshguruji-og-image.webp",
+        width: 1200,
+        height: 630,
+        alt: "Official HarshGuruJi brand image",
       },
     ],
   },
@@ -55,7 +64,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: `${BRAND_CONFIG.name} — ${BRAND_CONFIG.tagline}`,
     description: "Discover your sound. Explore your world. Feel every beat.",
-    images: ["/brand/guru-music-logo.png"],
+    images: ["/harshguruji-og-image.webp"],
   },
   icons: {
     icon: "/favicon.ico",
@@ -78,6 +87,19 @@ export default function RootLayout({
     <html lang="en" className={`${jakarta.variable} dark`} suppressHydrationWarning>
       <head>
         <meta name="admob-app-id" content={ADMOB_CONFIG.appId} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              name: "HarshGuruJi",
+              alternateName: ["Harsh Guru Ji"],
+              url: "https://music.webguruji.online/",
+              image: "https://music.webguruji.online/harshguruji-og-image.webp",
+            }),
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('gm_theme');var r=t==='light'?'light':t==='dark'?'dark':(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.classList.toggle('light',r==='light');document.documentElement.classList.toggle('dark',r==='dark');}catch(e){}})();`,
