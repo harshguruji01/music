@@ -50,13 +50,13 @@ export const metadata: Metadata = {
     url: BRAND_CONFIG.siteUrl,
     title: `${BRAND_CONFIG.name} — ${BRAND_CONFIG.tagline}`,
     description: "Discover your sound. Explore your world. Feel every beat.",
-    siteName: "HarshGuruJi",
+    siteName: "Guru Music",
     images: [
       {
-        url: "/harshguruji-og-image.webp",
-        width: 1200,
-        height: 630,
-        alt: "Official HarshGuruJi brand image",
+        url: "/brand/guru-music-logo.png",
+        width: 1254,
+        height: 1254,
+        alt: "Guru Music by HarshGuruJi",
       },
     ],
   },
@@ -64,7 +64,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: `${BRAND_CONFIG.name} — ${BRAND_CONFIG.tagline}`,
     description: "Discover your sound. Explore your world. Feel every beat.",
-    images: ["/harshguruji-og-image.webp"],
+    images: ["/brand/guru-music-logo.png"],
   },
   icons: {
     icon: "/favicon.ico",
@@ -93,10 +93,10 @@ export default function RootLayout({
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "WebSite",
-              name: "HarshGuruJi",
-              alternateName: ["Harsh Guru Ji"],
+              name: "Guru Music",
+              alternateName: ["Guru Music by HarshGuruJi"],
               url: "https://music.webguruji.online/",
-              image: "https://music.webguruji.online/harshguruji-og-image.webp",
+              image: "https://music.webguruji.online/brand/guru-music-logo.png",
             }),
           }}
         />
