@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "546060150405",
+    "project_id": "site-a87b0",
+    "storage_bucket": "site-a87b0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:546060150405:android:f0abf11fa6910b5b09abec",
+        "android_client_info": {
+          "package_name": "com.harshguruji.gurumusic"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDHhZOkVwUiifwT64t4n-e0ZuOKJ13ObpI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

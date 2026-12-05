@@ -39,9 +39,11 @@ class AdMobManager(
 
         private const val PREFS_NAME = "guru_music_ads_prefs"
         private const val KEY_FIRST_LAUNCH_DONE = "first_launch_completed"
+        private const val KEY_IS_AD_FREE = "is_ad_free_user"
     }
 
     private var isFirstLaunchSession = false
+    private var isAdFreeUser = false
     private var appOpenAd: AppOpenAd? = null
     private var appOpenShownThisSession = false
     private var interstitialAd: InterstitialAd? = null
@@ -52,6 +54,7 @@ class AdMobManager(
 
     fun initialize() {
         val prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        isAdFreeUser = prefs.getBoolean(KEY_IS_AD_FREE, false)
         val firstLaunchDone = prefs.getBoolean(KEY_FIRST_LAUNCH_DONE, false)
         if (!firstLaunchDone) {
             // Do NOT show any ad on the very first app open
@@ -61,18 +64,60 @@ class AdMobManager(
             isFirstLaunchSession = false
         }
 
+        if (isAdFreeUser) {
+            activity.runOnUiThread {
+                bannerContainer.visibility = View.GONE
+            }
+            return
+        }
+
         MobileAds.initialize(activity) {
-            if (!isFirstLaunchSession) {
+            if (!isFirstLaunchSession && !isAdFreeUser) {
                 loadAndShowAppOpenAd()
                 loadBannerAd()
             }
             // Preload interstitial & rewarded ads so they are ready when 3rd song starts
-            loadInterstitialAd()
-            loadRewardedInterstitialAd()
-            loadRewardedAd()
-            loadNativeAd()
+            if (!isAdFreeUser) {
+                loadInterstitialAd()
+                loadRewardedInterstitialAd()
+                loadRewardedAd()
+                loadNativeAd()
+            }
         }
     }
+
+    fun setAdFreeStatus(adFree: Boolean) {
+        isAdFreeUser = adFree
+        val prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_IS_AD_FREE, adFree).apply()
+
+        activity.runOnUiThread {
+            if (adFree) {
+                bannerView?.destroy()
+                bannerView = null
+                bannerContainer.removeAllViews()
+                bannerContainer.visibility = View.GONE
+                appOpenAd = null
+                interstitialAd = null
+                rewardedInterstitialAd = null
+                rewardedAd = null
+                preloadedNativeAd?.destroy()
+                preloadedNativeAd = null
+            } else {
+                MobileAds.initialize(activity) {
+                    if (!isFirstLaunchSession) {
+                        loadBannerAd()
+                    }
+                    loadInterstitialAd()
+                    loadRewardedInterstitialAd()
+                    loadRewardedAd()
+                    loadNativeAd()
+                }
+            }
+        }
+    }
+
+    fun isAdFree(): Boolean = isAdFreeUser
 
     private fun loadAndShowAppOpenAd() {
         if (isFirstLaunchSession || appOpenShownThisSession) return
@@ -191,6 +236,10 @@ class AdMobManager(
     }
 
     fun showInterstitialAd(): Boolean {
+        if (isAdFreeUser) {
+            notifyWebAdClosed()
+            return true
+        }
         val ad = interstitialAd ?: run {
             loadInterstitialAd()
             return false
@@ -215,6 +264,10 @@ class AdMobManager(
     }
 
     fun showRewardedInterstitialAd(): Boolean {
+        if (isAdFreeUser) {
+            notifyWebAdClosed()
+            return true
+        }
         val ad = rewardedInterstitialAd ?: run {
             loadRewardedInterstitialAd()
             return false
@@ -241,6 +294,10 @@ class AdMobManager(
     }
 
     fun showRewardedAd(): Boolean {
+        if (isAdFreeUser) {
+            notifyWebRewarded(true)
+            return true
+        }
         val ad = rewardedAd ?: run {
             loadRewardedAd()
             return false

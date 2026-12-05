@@ -79,6 +79,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun setAdFreeStatus(adFree: Boolean) {
+            if (::adMobManager.isInitialized) adMobManager.setAdFreeStatus(adFree)
+        }
+
+        @JavascriptInterface
+        fun isAdFree(): Boolean {
+            return if (::adMobManager.isInitialized) adMobManager.isAdFree() else false
+        }
+
+        @JavascriptInterface
         fun getAdMobConfigJson(): String {
             return if (::adMobManager.isInitialized) adMobManager.getConfigJson() else "{}"
         }
@@ -133,6 +143,18 @@ class MainActivity : AppCompatActivity() {
                 request: WebResourceRequest?
             ): Boolean {
                 val url = request?.url?.toString() ?: return false
+                val scheme = (request.url.scheme ?: "").lowercase()
+                if (scheme == "upi" || scheme == "tez" || scheme == "phonepe" || scheme == "paytmmp" || scheme == "bhim") {
+                    return try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        true
+                    } catch (_: Exception) {
+                        runOnUiThread {
+                            Toast.makeText(this@MainActivity, "No UPI app found on this device.", Toast.LENGTH_SHORT).show()
+                        }
+                        true
+                    }
+                }
                 val host = request.url.host ?: ""
                 if (host.endsWith("music.webguruji.online") ||
                     host.endsWith("supabase.co") ||

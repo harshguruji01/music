@@ -4,6 +4,13 @@ import {
   evaluateFirstOpenSuppression,
   shouldTriggerSongAd,
 } from "../ads-config";
+import {
+  ADFREE_PLANS,
+  ADFREE_UPI_ID,
+  buildAdFreeUpiUri,
+  getAdFreePlan,
+  isEntitlementActive,
+} from "../adfree-plans";
 
 function createMemoryStorage() {
   const map = new Map<string, string>();
@@ -46,5 +53,54 @@ describe("Google AdMob config & playback ad rules", () => {
     expect(shouldTriggerSongAd(storage)).toBe(false);
     expect(shouldTriggerSongAd(storage)).toBe(false);
     expect(shouldTriggerSongAd(storage)).toBe(true);
+  });
+
+  it("configures exact Ad-Free plans (₹99/28d, ₹199/180d, ₹399/365d) and 7525912141@fam UPI URI", () => {
+    expect(ADFREE_UPI_ID).toBe("7525912141@fam");
+    expect(ADFREE_PLANS.map((p) => [p.priceInr, p.days])).toEqual([
+      [99, 28],
+      [199, 180],
+      [399, 365],
+    ]);
+
+    const uri = buildAdFreeUpiUri(getAdFreePlan("adfree-6m"), "GMAD_TEST123");
+    expect(uri).toContain("pa=7525912141%40fam");
+    expect(uri).toContain("am=199");
+    expect(uri).toContain("tr=GMAD_TEST123");
+  });
+
+  it("validates active vs expired Ad-Free entitlements", () => {
+    const now = Date.now();
+    expect(
+      isEntitlementActive({
+        email: "user@example.com",
+        planId: "adfree-28d",
+        planName: "Monthly Pass",
+        durationLabel: "28 Days",
+        amount: 99,
+        days: 28,
+        utr: "123456789012",
+        txRef: "GMAD_1",
+        status: "Active",
+        activatedAt: new Date(now - 1000).toISOString(),
+        expiresAt: new Date(now + 86400000).toISOString(),
+      })
+    ).toBe(true);
+
+    expect(
+      isEntitlementActive({
+        email: "user@example.com",
+        planId: "adfree-28d",
+        planName: "Monthly Pass",
+        durationLabel: "28 Days",
+        amount: 99,
+        days: 28,
+        utr: "123456789012",
+        txRef: "GMAD_2",
+        status: "Active",
+        activatedAt: new Date(now - 90000).toISOString(),
+        expiresAt: new Date(now - 1000).toISOString(),
+      })
+    ).toBe(false);
   });
 });

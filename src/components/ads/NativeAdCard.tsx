@@ -12,9 +12,9 @@ interface NativeAdCardProps {
 }
 
 export function NativeAdCard({ className = "", placement = "feed-native" }: NativeAdCardProps) {
-  const { isFirstOpenSession, platform } = useAds();
+  const { isFirstOpenSession, isAdFree, platform } = useAds();
 
-  if (isFirstOpenSession) {
+  if (isFirstOpenSession || isAdFree) {
     return null;
   }
 

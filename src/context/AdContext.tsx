@@ -17,6 +17,13 @@ import {
   isAndroidNative,
   shouldTriggerSongAd,
 } from "@/lib/ads-config";
+import {
+  AdFreeEntitlement,
+  fetchAdFreeEntitlement,
+  isEntitlementActive,
+  readCachedAdFreeEntitlement,
+} from "@/lib/adfree-plans";
+import { useAuth } from "@/context/AuthContext";
 
 export type ActiveModalAdType = "interstitial" | "rewarded_interstitial" | "rewarded";
 
@@ -24,6 +31,9 @@ interface AdContextValue {
   platform: AdPlatform;
   isNativeAndroid: boolean;
   isFirstOpenSession: boolean;
+  isAdFree: boolean;
+  adFreeEntitlement: AdFreeEntitlement | null;
+  refreshAdFreeStatus: () => Promise<void>;
   activeModalAd: {
     type: ActiveModalAdType;
     unitId: string;
@@ -37,9 +47,12 @@ interface AdContextValue {
 const AdContext = createContext<AdContextValue | null>(null);
 
 export function AdProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const [platform, setPlatform] = useState<AdPlatform>("web");
   const [isNativeAndroid, setIsNativeAndroid] = useState(false);
   const [isFirstOpenSession, setIsFirstOpenSession] = useState(true);
+  const [adFreeEntitlement, setAdFreeEntitlement] = useState<AdFreeEntitlement | null>(null);
+  const [isAdFree, setIsAdFree] = useState(false);
   const [activeModalAd, setActiveModalAd] = useState<{
     type: ActiveModalAdType;
     unitId: string;
@@ -59,6 +72,43 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
     const allowedToShowStartupAds = evaluateFirstOpenSuppression(window.localStorage);
     setIsFirstOpenSession(!allowedToShowStartupAds);
   }, []);
+
+  const syncNativeAdFree = useCallback((active: boolean) => {
+    try {
+      if (typeof window !== "undefined" && window.GuruMusicNative?.setAdFreeStatus) {
+        window.GuruMusicNative.setAdFreeStatus(active);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const refreshAdFreeStatus = useCallback(async () => {
+    const email = user?.email;
+    if (!email) {
+      setAdFreeEntitlement(null);
+      setIsAdFree(false);
+      syncNativeAdFree(false);
+      return;
+    }
+
+    const cached = readCachedAdFreeEntitlement(email);
+    if (cached && isEntitlementActive(cached)) {
+      setAdFreeEntitlement(cached);
+      setIsAdFree(true);
+      syncNativeAdFree(true);
+    }
+
+    const live = await fetchAdFreeEntitlement(email);
+    const active = isEntitlementActive(live);
+    setAdFreeEntitlement(live);
+    setIsAdFree(active);
+    syncNativeAdFree(active);
+  }, [user?.email, syncNativeAdFree]);
+
+  useEffect(() => {
+    void refreshAdFreeStatus();
+  }, [refreshAdFreeStatus]);
 
   const clearPendingSafetyTimer = useCallback(() => {
     if (safetyTimerRef.current) {
@@ -107,7 +157,7 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
 
   const runBeforeTrackStart = useCallback(
     (startTrackFn: () => void) => {
-      if (typeof window === "undefined") {
+      if (typeof window === "undefined" || isAdFree) {
         startTrackFn();
         return;
       }
@@ -144,11 +194,16 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
         unitId: ADMOB_CONFIG.units.interstitial,
       });
     },
-    [clearPendingSafetyTimer, flushPendingCallbacks]
+    [isAdFree, clearPendingSafetyTimer, flushPendingCallbacks]
   );
 
   const showRewardedAd = useCallback(
     (onComplete: (rewarded: boolean) => void) => {
+      if (isAdFree) {
+        onComplete(true);
+        return;
+      }
+
       pendingRewardCallbackRef.current = onComplete;
 
       if (isAndroidNative() && window.GuruMusicNative?.showRewardedAd) {
@@ -165,26 +220,34 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
         unitId: ADMOB_CONFIG.units.rewarded,
       });
     },
-    []
+    [isAdFree]
   );
 
-  const showRewardedInterstitialAd = useCallback((onComplete: () => void) => {
-    pendingStartCallbackRef.current = onComplete;
-
-    if (isAndroidNative() && window.GuruMusicNative?.showRewardedInterstitialAd) {
-      try {
-        const shown = window.GuruMusicNative.showRewardedInterstitialAd();
-        if (shown) return;
-      } catch {
-        // Fallback to web modal
+  const showRewardedInterstitialAd = useCallback(
+    (onComplete: () => void) => {
+      if (isAdFree) {
+        onComplete();
+        return;
       }
-    }
 
-    setActiveModalAd({
-      type: "rewarded_interstitial",
-      unitId: ADMOB_CONFIG.units.rewardedInterstitial,
-    });
-  }, []);
+      pendingStartCallbackRef.current = onComplete;
+
+      if (isAndroidNative() && window.GuruMusicNative?.showRewardedInterstitialAd) {
+        try {
+          const shown = window.GuruMusicNative.showRewardedInterstitialAd();
+          if (shown) return;
+        } catch {
+          // Fallback to web modal
+        }
+      }
+
+      setActiveModalAd({
+        type: "rewarded_interstitial",
+        unitId: ADMOB_CONFIG.units.rewardedInterstitial,
+      });
+    },
+    [isAdFree]
+  );
 
   const dismissModalAd = useCallback(
     (rewarded = true) => {
@@ -198,6 +261,9 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
       platform,
       isNativeAndroid,
       isFirstOpenSession,
+      isAdFree,
+      adFreeEntitlement,
+      refreshAdFreeStatus,
       activeModalAd,
       runBeforeTrackStart,
       showRewardedAd,
@@ -208,6 +274,9 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
       platform,
       isNativeAndroid,
       isFirstOpenSession,
+      isAdFree,
+      adFreeEntitlement,
+      refreshAdFreeStatus,
       activeModalAd,
       runBeforeTrackStart,
       showRewardedAd,

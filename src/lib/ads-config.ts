@@ -23,6 +23,8 @@ export interface GuruMusicNativeBridge {
   showInterstitialAd?: () => boolean;
   showRewardedInterstitialAd?: () => boolean;
   showRewardedAd?: () => boolean;
+  setAdFreeStatus?: (adFree: boolean) => void;
+  isAdFree?: () => boolean;
   getAdMobConfigJson?: () => string;
 }
 

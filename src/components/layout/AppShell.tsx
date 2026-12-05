@@ -34,6 +34,7 @@ import { AdBanner } from "@/components/ads/AdBanner";
 import { useTheme } from "@/context/ThemeContext";
 import { usePlayer } from "@/context/PlayerContext";
 import { useAuth } from "@/context/AuthContext";
+import { useAds } from "@/context/AdContext";
 import { BRAND_CONFIG } from "@/lib/supabase/config";
 import { getSiteSettingsClient, searchPublishedCatalogClient } from "@/lib/public-api";
 import type { SiteSettings, Track } from "@/types/music";
@@ -70,6 +71,7 @@ export function AppShell({
   const { theme, toggleTheme } = useTheme();
   const { currentTrack, isOnline, playTrack } = usePlayer();
   const { user, musicUser, creator, isGoogleAuthenticated } = useAuth();
+  const { isAdFree } = useAds();
 
   const loginHref =
     pathname && !pathname.startsWith("/auth")
@@ -343,6 +345,18 @@ export function AppShell({
                   <span className="hidden sm:inline">Offline</span>
                 </span>
               )}
+              <Link
+                href="/ad-free/"
+                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
+                  isAdFree
+                    ? "bg-emerald-500/15 border border-emerald-500/30 text-emerald-300"
+                    : "gm-rainbow-gradient text-white shadow-sm hover:opacity-95"
+                }`}
+                title={isAdFree ? "Ad-Free Active" : "Remove Ads (from ₹99)"}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{isAdFree ? "Ad-Free ✓" : "Remove Ads"}</span>
+              </Link>
               <Link
                 href="/downlaods/"
                 aria-label="Download Guru Music Apps"

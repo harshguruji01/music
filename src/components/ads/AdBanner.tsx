@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import { Sparkles, Volume2 } from "lucide-react";
 import { ADMOB_CONFIG } from "@/lib/ads-config";
 import { useAds } from "@/context/AdContext";
@@ -11,11 +12,11 @@ interface AdBannerProps {
 }
 
 export function AdBanner({ className = "", placement = "global-banner" }: AdBannerProps) {
-  const { isNativeAndroid, isFirstOpenSession, platform } = useAds();
+  const { isNativeAndroid, isFirstOpenSession, isAdFree, platform } = useAds();
 
   // Android Native already renders the docked Google AdMob BannerView in activity_main.xml.
-  // Also suppress on the very first app open.
-  if (isNativeAndroid || isFirstOpenSession) {
+  // Also suppress on the very first app open or when Ad-Free is active.
+  if (isNativeAndroid || isFirstOpenSession || isAdFree) {
     return null;
   }
 
@@ -48,10 +49,13 @@ export function AdBanner({ className = "", placement = "global-banner" }: AdBann
         </div>
       </div>
 
-      <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-purple-400 shrink-0">
-        <Sparkles className="h-3.5 w-3.5" />
-        Sponsored
-      </span>
+      <Link
+        href="/ad-free/"
+        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-600/20 hover:bg-purple-600/35 border border-purple-500/30 text-[11px] font-bold text-purple-300 shrink-0 transition"
+      >
+        <Sparkles className="h-3 w-3" />
+        Remove Ads (₹99)
+      </Link>
     </div>
   );
 }

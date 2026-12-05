@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { Music2, Sparkles, X } from "lucide-react";
 import { ADMOB_CONFIG } from "@/lib/ads-config";
 import { useAds } from "@/context/AdContext";
@@ -8,7 +9,7 @@ import { useAds } from "@/context/AdContext";
 const INTERSTITIAL_COUNTDOWN_SECONDS = 4;
 
 export function InterstitialAdModal() {
-  const { activeModalAd, dismissModalAd, platform } = useAds();
+  const { activeModalAd, dismissModalAd, isAdFree, platform } = useAds();
   const [secondsLeft, setSecondsLeft] = useState(INTERSTITIAL_COUNTDOWN_SECONDS);
 
   useEffect(() => {
@@ -31,7 +32,7 @@ export function InterstitialAdModal() {
     return () => clearInterval(interval);
   }, [activeModalAd]);
 
-  if (!activeModalAd) {
+  if (!activeModalAd || isAdFree) {
     return null;
   }
 
