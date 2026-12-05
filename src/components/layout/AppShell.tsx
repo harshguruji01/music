@@ -30,6 +30,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { BottomPlayer } from "@/components/player/BottomPlayer";
 import { FullScreenPlayer } from "@/components/player/FullScreenPlayer";
 import { QueuePanel } from "@/components/player/QueuePanel";
+import { AdBanner } from "@/components/ads/AdBanner";
 import { useTheme } from "@/context/ThemeContext";
 import { usePlayer } from "@/context/PlayerContext";
 import { useAuth } from "@/context/AuthContext";
@@ -419,6 +420,7 @@ export function AppShell({
           }`}
         >
           {children}
+          <AdBanner className="mt-8" placement="app-shell-bottom" />
         </main>
 
         <footer className="border-t border-[var(--gm-border)] px-6 py-7 text-xs text-[var(--gm-text-muted)] pb-24 md:pb-24">

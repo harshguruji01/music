@@ -18,6 +18,7 @@ import {
   syncCloudFavoriteClient,
 } from "@/lib/public-api";
 import { useToast } from "./ToastContext";
+import { useAds } from "./AdContext";
 
 export type RepeatMode = "off" | "all" | "one";
 
@@ -81,6 +82,7 @@ const STORAGE_LOCAL_PLAYLISTS_KEY = "gm_local_playlists_v1";
 
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const { showToast } = useToast();
+  const { runBeforeTrackStart } = useAds();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const shouldPlayOnLoadRef = useRef(false);
   const lastRecordedPlayIdRef = useRef<string | null>(null);
@@ -303,34 +305,41 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         showToast("Audio stream unavailable for this track.", "error");
         return;
       }
-      shouldPlayOnLoadRef.current = true;
-      setHasError(null);
 
-      if (newQueue && newQueue.length > 0) {
-        const idx = newQueue.findIndex((t) => t.id === track.id);
-        setQueue(newQueue);
-        setCurrentIndex(idx >= 0 ? idx : 0);
-        if (currentTrack?.id === track.id && audioRef.current) {
-          audioRef.current.currentTime = 0;
-          audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
-          shouldPlayOnLoadRef.current = false;
-        }
-        return;
+      if (audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
       }
 
-      const existingIdx = queue.findIndex((t) => t.id === track.id);
-      if (existingIdx >= 0) {
-        setCurrentIndex(existingIdx);
-        if (currentTrack?.id === track.id && audioRef.current) {
-          audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
-          shouldPlayOnLoadRef.current = false;
+      runBeforeTrackStart(() => {
+        shouldPlayOnLoadRef.current = true;
+        setHasError(null);
+
+        if (newQueue && newQueue.length > 0) {
+          const idx = newQueue.findIndex((t) => t.id === track.id);
+          setQueue(newQueue);
+          setCurrentIndex(idx >= 0 ? idx : 0);
+          if (currentTrack?.id === track.id && audioRef.current) {
+            audioRef.current.currentTime = 0;
+            audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+            shouldPlayOnLoadRef.current = false;
+          }
+          return;
         }
-      } else {
-        setQueue((prev) => [...prev, track]);
-        setCurrentIndex(queue.length);
-      }
+
+        const existingIdx = queue.findIndex((t) => t.id === track.id);
+        if (existingIdx >= 0) {
+          setCurrentIndex(existingIdx);
+          if (currentTrack?.id === track.id && audioRef.current) {
+            audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+            shouldPlayOnLoadRef.current = false;
+          }
+        } else {
+          setQueue((prev) => [...prev, track]);
+          setCurrentIndex(queue.length);
+        }
+      });
     },
-    [queue, currentTrack?.id, showToast]
+    [queue, currentTrack?.id, showToast, runBeforeTrackStart]
   );
 
   const playQueue = useCallback(
@@ -340,15 +349,20 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
         showToast("No playable tracks found in this collection.", "info");
         return;
       }
-      const list = shuffle
-        ? [...playable].sort(() => Math.random() - 0.5)
-        : playable;
-      setIsShuffle(shuffle);
-      shouldPlayOnLoadRef.current = true;
-      setQueue(list);
-      setCurrentIndex(Math.min(Math.max(startIndex, 0), list.length - 1));
+      if (audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
+      }
+      runBeforeTrackStart(() => {
+        const list = shuffle
+          ? [...playable].sort(() => Math.random() - 0.5)
+          : playable;
+        setIsShuffle(shuffle);
+        shouldPlayOnLoadRef.current = true;
+        setQueue(list);
+        setCurrentIndex(Math.min(Math.max(startIndex, 0), list.length - 1));
+      });
     },
-    [showToast]
+    [showToast, runBeforeTrackStart]
   );
 
   const togglePlayPause = useCallback(() => {
@@ -381,8 +395,12 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const nextTrack = useCallback(() => {
     if (queue.length === 0) return;
     if (repeatMode === "one" && audioRef.current) {
-      audioRef.current.currentTime = 0;
-      audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+      audioRef.current.pause();
+      runBeforeTrackStart(() => {
+        if (!audioRef.current) return;
+        audioRef.current.currentTime = 0;
+        audioRef.current.play().then(() => setIsPlaying(true)).catch(() => {});
+      });
       return;
     }
 
@@ -400,9 +418,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    shouldPlayOnLoadRef.current = true;
-    setCurrentIndex(nextIdx);
-  }, [queue.length, currentIndex, isShuffle, repeatMode]);
+    if (audioRef.current && !audioRef.current.paused) {
+      audioRef.current.pause();
+    }
+    const targetIdx = nextIdx;
+    runBeforeTrackStart(() => {
+      shouldPlayOnLoadRef.current = true;
+      setCurrentIndex(targetIdx);
+    });
+  }, [queue.length, currentIndex, isShuffle, repeatMode, runBeforeTrackStart]);
 
   const prevTrack = useCallback(() => {
     const audio = audioRef.current;
@@ -415,9 +439,15 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (prevIdx < 0) {
       prevIdx = repeatMode === "all" ? queue.length - 1 : 0;
     }
-    shouldPlayOnLoadRef.current = true;
-    setCurrentIndex(prevIdx);
-  }, [queue.length, currentIndex, repeatMode]);
+    if (audio && !audio.paused) {
+      audio.pause();
+    }
+    const targetIdx = prevIdx;
+    runBeforeTrackStart(() => {
+      shouldPlayOnLoadRef.current = true;
+      setCurrentIndex(targetIdx);
+    });
+  }, [queue.length, currentIndex, repeatMode, runBeforeTrackStart]);
 
   const seek = useCallback((seconds: number) => {
     const audio = audioRef.current;

@@ -35,7 +35,7 @@ int main(void) {
             execlp(
                 browsers[i],
                 browsers[i],
-                "--app=https://music.webguruji.online/",
+                "--app=https://music.webguruji.online/?platform=linux",
                 profile_arg,
                 "--class=GuruMusic",
                 "--no-first-run",
@@ -47,6 +47,6 @@ int main(void) {
         }
     }
 
-    execlp("xdg-open", "xdg-open", "https://music.webguruji.online/", (char *)NULL);
+    execlp("xdg-open", "xdg-open", "https://music.webguruji.online/?platform=linux", (char *)NULL);
     return 1;
 }

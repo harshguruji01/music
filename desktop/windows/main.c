@@ -18,7 +18,7 @@ static int try_launch_browser(const wchar_t *exe_path, const wchar_t *profile_di
         cmd,
         2048,
         _TRUNCATE,
-        L"\"%s\" --app=https://music.webguruji.online/ --user-data-dir=\"%s\" --class=GuruMusic --no-first-run --autoplay-policy=no-user-gesture-required --enable-features=HardwareMediaKeyHandling",
+        L"\"%s\" --app=https://music.webguruji.online/?platform=windows --user-data-dir=\"%s\" --class=GuruMusic --no-first-run --autoplay-policy=no-user-gesture-required --enable-features=HardwareMediaKeyHandling",
         exe_path,
         profile_dir
     );
@@ -77,6 +77,6 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR pCmdLine
     }
 
     // Fallback to default browser
-    ShellExecuteW(NULL, L"open", L"https://music.webguruji.online/", NULL, NULL, SW_SHOWNORMAL);
+    ShellExecuteW(NULL, L"open", L"https://music.webguruji.online/?platform=windows", NULL, NULL, SW_SHOWNORMAL);
     return 0;
 }

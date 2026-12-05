@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-URL="https://music.webguruji.online/"
+URL="https://music.webguruji.online/?platform=macos"
 PROFILE="$HOME/Library/Application Support/GuruMusic"
 
 for APP in \

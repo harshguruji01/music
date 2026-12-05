@@ -5,6 +5,9 @@ import { ThemeProvider } from "@/context/ThemeContext";
 import { ToastProvider } from "@/context/ToastContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { PlayerProvider } from "@/context/PlayerContext";
+import { AdProvider } from "@/context/AdContext";
+import { InterstitialAdModal } from "@/components/ads/InterstitialAdModal";
+import { ADMOB_CONFIG } from "@/lib/ads-config";
 import { AppShell } from "@/components/layout/AppShell";
 import { BRAND_CONFIG } from "@/lib/supabase/config";
 
@@ -74,6 +77,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${jakarta.variable} dark`} suppressHydrationWarning>
       <head>
+        <meta name="admob-app-id" content={ADMOB_CONFIG.appId} />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('gm_theme');var r=t==='light'?'light':t==='dark'?'dark':(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.classList.toggle('light',r==='light');document.documentElement.classList.toggle('dark',r==='dark');}catch(e){}})();`,
@@ -84,9 +88,12 @@ export default function RootLayout({
         <ThemeProvider>
           <ToastProvider>
             <AuthProvider>
-              <PlayerProvider>
-                <AppShell>{children}</AppShell>
-              </PlayerProvider>
+              <AdProvider>
+                <PlayerProvider>
+                  <AppShell>{children}</AppShell>
+                  <InterstitialAdModal />
+                </PlayerProvider>
+              </AdProvider>
             </AuthProvider>
           </ToastProvider>
         </ThemeProvider>

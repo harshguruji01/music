@@ -8,6 +8,7 @@ import { ArrowRight, Compass, Download, Headphones, Play, Sparkles } from "lucid
 import type { Album, Artist, Genre, Playlist, SiteSettings, Track } from "@/types/music";
 import { usePlayer } from "@/context/PlayerContext";
 import { TrackCard } from "@/components/music/TrackCard";
+import { NativeAdCard } from "@/components/ads/NativeAdCard";
 import {
   AlbumCard,
   ArtistCard,
@@ -232,6 +233,8 @@ export function HomeClient({
           </div>
         </div>
       </section>
+
+      <NativeAdCard placement="home-hero-below" />
 
       {/* Interactive Quick Mood & Language Filter Chips */}
       <section className="space-y-4">

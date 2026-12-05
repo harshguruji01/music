@@ -18,6 +18,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.Toast
@@ -33,6 +34,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var splashLayout: LinearLayout
     private lateinit var offlineLayout: LinearLayout
+    private lateinit var adBannerContainer: FrameLayout
+    private lateinit var adMobManager: AdMobManager
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private val homeUrl = "https://music.webguruji.online/"
@@ -56,6 +59,29 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this@MainActivity, message, Toast.LENGTH_SHORT).show()
             }
         }
+
+        @JavascriptInterface
+        fun isNativeAdSupported(): Boolean = true
+
+        @JavascriptInterface
+        fun showInterstitialAd(): Boolean {
+            return if (::adMobManager.isInitialized) adMobManager.showInterstitialAd() else false
+        }
+
+        @JavascriptInterface
+        fun showRewardedInterstitialAd(): Boolean {
+            return if (::adMobManager.isInitialized) adMobManager.showRewardedInterstitialAd() else false
+        }
+
+        @JavascriptInterface
+        fun showRewardedAd(): Boolean {
+            return if (::adMobManager.isInitialized) adMobManager.showRewardedAd() else false
+        }
+
+        @JavascriptInterface
+        fun getAdMobConfigJson(): String {
+            return if (::adMobManager.isInitialized) adMobManager.getConfigJson() else "{}"
+        }
     }
 
     private val fileChooserLauncher = registerForActivityResult(
@@ -76,7 +102,11 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         splashLayout = findViewById(R.id.splashLayout)
         offlineLayout = findViewById(R.id.offlineLayout)
+        adBannerContainer = findViewById(R.id.adBannerContainer)
         val retryButton: Button = findViewById(R.id.retryButton)
+
+        adMobManager = AdMobManager(this, webView, adBannerContainer)
+        adMobManager.initialize()
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
@@ -236,6 +266,13 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
+    }
+
+    override fun onDestroy() {
+        if (::adMobManager.isInitialized) {
+            adMobManager.onDestroy()
+        }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
