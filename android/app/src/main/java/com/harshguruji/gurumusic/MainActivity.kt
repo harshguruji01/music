@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adMobManager: AdMobManager
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var isAdPlayingLocked = false
     private val homeUrl = "https://music.webguruji.online/"
 
     inner class GuruMusicBridge {
@@ -86,6 +87,16 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun isAdFree(): Boolean {
             return if (::adMobManager.isInitialized) adMobManager.isAdFree() else false
+        }
+
+        @JavascriptInterface
+        fun setAdPlayingLock(locked: Boolean) {
+            isAdPlayingLocked = locked
+        }
+
+        @JavascriptInterface
+        fun getAdDebugStatus(): String {
+            return if (::adMobManager.isInitialized) adMobManager.getAdDebugStatus() else "{}"
         }
 
         @JavascriptInterface
@@ -259,6 +270,10 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (isAdPlayingLocked) {
+                    Toast.makeText(this@MainActivity, "Please wait — ad can be skipped after 15 seconds.", Toast.LENGTH_SHORT).show()
+                    return
+                }
                 if (webView.canGoBack()) {
                     webView.goBack()
                 } else {

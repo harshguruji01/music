@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ADMOB_CONFIG,
+  INTERSTITIAL_DURATION_SECONDS,
   evaluateFirstOpenSuppression,
   shouldTriggerSongAd,
 } from "../ads-config";
@@ -42,14 +43,10 @@ describe("Google AdMob config & playback ad rules", () => {
 
   it("plays 2 songs without an ad and triggers interstitial right before the 3rd song", () => {
     const storage = createMemoryStorage();
-    // Song 1 -> no ad
     expect(shouldTriggerSongAd(storage)).toBe(false);
-    // Song 2 -> no ad
     expect(shouldTriggerSongAd(storage)).toBe(false);
-    // Song 3 about to start -> trigger ad and reset counter
     expect(shouldTriggerSongAd(storage)).toBe(true);
 
-    // Next cycle: Song 4 & 5 -> no ad, Song 6 -> trigger ad
     expect(shouldTriggerSongAd(storage)).toBe(false);
     expect(shouldTriggerSongAd(storage)).toBe(false);
     expect(shouldTriggerSongAd(storage)).toBe(true);
@@ -102,5 +99,9 @@ describe("Google AdMob config & playback ad rules", () => {
         expiresAt: new Date(now - 1000).toISOString(),
       })
     ).toBe(false);
+  });
+
+  it("enforces strict 15-second minimum interstitial ad duration", () => {
+    expect(INTERSTITIAL_DURATION_SECONDS).toBe(15);
   });
 });

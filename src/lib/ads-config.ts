@@ -15,6 +15,7 @@ export const ADMOB_CONFIG = {
 export const FIRST_OPEN_STORAGE_KEY = "gm_first_open_completed_v1";
 export const SONGS_PLAYED_COUNTER_KEY = "gm_songs_since_ad_v1";
 export const SONGS_BEFORE_INTERSTITIAL = 2; // Show ad right before the 3rd song starts
+export const INTERSTITIAL_DURATION_SECONDS = 15; // Strict 15-second minimum before skip
 
 export interface GuruMusicNativeBridge {
   shareUrl?: (title: String, url: String) => void;
@@ -25,6 +26,8 @@ export interface GuruMusicNativeBridge {
   showRewardedAd?: () => boolean;
   setAdFreeStatus?: (adFree: boolean) => void;
   isAdFree?: () => boolean;
+  setAdPlayingLock?: (locked: boolean) => void;
+  getAdDebugStatus?: () => string;
   getAdMobConfigJson?: () => string;
 }
 

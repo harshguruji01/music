@@ -12,6 +12,7 @@ import React, {
 import {
   ADMOB_CONFIG,
   AdPlatform,
+  INTERSTITIAL_DURATION_SECONDS,
   detectAdPlatform,
   evaluateFirstOpenSuppression,
   isAndroidNative,
@@ -61,6 +62,7 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
   const pendingStartCallbackRef = useRef<(() => void) | null>(null);
   const pendingRewardCallbackRef = useRef<((rewarded: boolean) => void) | null>(null);
   const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const modalUnlockAtRef = useRef<number>(0);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -120,7 +122,13 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
   const flushPendingCallbacks = useCallback(
     (rewarded = false) => {
       clearPendingSafetyTimer();
+      modalUnlockAtRef.current = 0;
       setActiveModalAd(null);
+      try {
+        window.GuruMusicNative?.setAdPlayingLock?.(false);
+      } catch {
+        // ignore
+      }
 
       const startFn = pendingStartCallbackRef.current;
       pendingStartCallbackRef.current = null;
@@ -188,7 +196,13 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Web & Desktop (Windows, Linux, macOS) interstitial pre-roll modal
+      // Web & Desktop (Windows, Linux, macOS) 15-second force-skip-protected modal
+      modalUnlockAtRef.current = Date.now() + INTERSTITIAL_DURATION_SECONDS * 1000;
+      try {
+        window.GuruMusicNative?.setAdPlayingLock?.(true);
+      } catch {
+        // ignore
+      }
       setActiveModalAd({
         type: "interstitial",
         unitId: ADMOB_CONFIG.units.interstitial,
@@ -215,6 +229,12 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      modalUnlockAtRef.current = Date.now() + INTERSTITIAL_DURATION_SECONDS * 1000;
+      try {
+        window.GuruMusicNative?.setAdPlayingLock?.(true);
+      } catch {
+        // ignore
+      }
       setActiveModalAd({
         type: "rewarded",
         unitId: ADMOB_CONFIG.units.rewarded,
@@ -241,6 +261,12 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      modalUnlockAtRef.current = Date.now() + INTERSTITIAL_DURATION_SECONDS * 1000;
+      try {
+        window.GuruMusicNative?.setAdPlayingLock?.(true);
+      } catch {
+        // ignore
+      }
       setActiveModalAd({
         type: "rewarded_interstitial",
         unitId: ADMOB_CONFIG.units.rewardedInterstitial,
@@ -251,6 +277,10 @@ export function AdProvider({ children }: { children: React.ReactNode }) {
 
   const dismissModalAd = useCallback(
     (rewarded = true) => {
+      // Force-skip prevention: block early dismissal before 15 seconds elapse
+      if (modalUnlockAtRef.current > Date.now() + 250) {
+        return;
+      }
       flushPendingCallbacks(rewarded);
     },
     [flushPendingCallbacks]
