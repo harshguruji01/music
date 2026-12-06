@@ -25,13 +25,13 @@ function createMemoryStorage() {
 
 describe("Google AdMob config & playback ad rules", () => {
   it("contains all required AdMob App ID and unit tokens", () => {
-    expect(ADMOB_CONFIG.appId).toBe("ca-app-pub-7706204118195419~1139574156");
-    expect(ADMOB_CONFIG.units.banner).toBe("ca-app-pub-7706204118195419/7658761379");
-    expect(ADMOB_CONFIG.units.interstitial).toBe("ca-app-pub-7706204118195419/9948002462");
-    expect(ADMOB_CONFIG.units.rewardedInterstitial).toBe("ca-app-pub-7706204118195419/1480365838");
-    expect(ADMOB_CONFIG.units.rewarded).toBe("ca-app-pub-7706204118195419/2470013878");
-    expect(ADMOB_CONFIG.units.nativeAdvanced).toBe("ca-app-pub-7706204118195419/3382594110");
-    expect(ADMOB_CONFIG.units.appOpen).toBe("ca-app-pub-7706204118195419/7756778389");
+    expect(ADMOB_CONFIG.appId).toBe("ca-app-pub-4059513662965987~8959701926");
+    expect(ADMOB_CONFIG.units.banner).toBe("ca-app-pub-4059513662965987/8520718223");
+    expect(ADMOB_CONFIG.units.interstitial).toBe("ca-app-pub-4059513662965987/7569377442");
+    expect(ADMOB_CONFIG.units.rewardedInterstitial).toBe("ca-app-pub-4059513662965987/2317050764");
+    expect(ADMOB_CONFIG.units.rewarded).toBe("ca-app-pub-4059513662965987/1955309878");
+    expect(ADMOB_CONFIG.units.nativeAdvanced).toBe("ca-app-pub-4059513662965987/1081211905");
+    expect(ADMOB_CONFIG.units.appOpen).toBe("ca-app-pub-4059513662965987/7601167032");
   });
 
   it("does NOT show any ad on 1st ever app open, and allows ads from 2nd open onward", () => {

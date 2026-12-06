@@ -40,13 +40,13 @@ class AdMobManager(
 ) {
     companion object {
         private const val TAG = "GuruMusicAdMob"
-        const val APP_ID = "ca-app-pub-7706204118195419~1139574156"
-        const val BANNER_UNIT_ID = "ca-app-pub-7706204118195419/7658761379"
-        const val INTERSTITIAL_UNIT_ID = "ca-app-pub-7706204118195419/9948002462"
-        const val REWARDED_INTERSTITIAL_UNIT_ID = "ca-app-pub-7706204118195419/1480365838"
-        const val REWARDED_UNIT_ID = "ca-app-pub-7706204118195419/2470013878"
-        const val NATIVE_ADVANCED_UNIT_ID = "ca-app-pub-7706204118195419/3382594110"
-        const val APP_OPEN_UNIT_ID = "ca-app-pub-7706204118195419/7756778389"
+        const val APP_ID = "ca-app-pub-4059513662965987~8959701926"
+        const val BANNER_UNIT_ID = "ca-app-pub-4059513662965987/8520718223"
+        const val INTERSTITIAL_UNIT_ID = "ca-app-pub-4059513662965987/7569377442"
+        const val REWARDED_INTERSTITIAL_UNIT_ID = "ca-app-pub-4059513662965987/2317050764"
+        const val REWARDED_UNIT_ID = "ca-app-pub-4059513662965987/1955309878"
+        const val NATIVE_ADVANCED_UNIT_ID = "ca-app-pub-4059513662965987/1081211905"
+        const val APP_OPEN_UNIT_ID = "ca-app-pub-4059513662965987/7601167032"
 
         private const val PREFS_NAME = "guru_music_ads_prefs"
         private const val KEY_IS_AD_FREE = "is_ad_free_user"

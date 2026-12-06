@@ -1,14 +1,14 @@
 export type AdPlatform = "android" | "windows" | "linux" | "macos" | "web";
 
 export const ADMOB_CONFIG = {
-  appId: "ca-app-pub-7706204118195419~1139574156",
+  appId: "ca-app-pub-4059513662965987~8959701926",
   units: {
-    banner: "ca-app-pub-7706204118195419/7658761379",
-    interstitial: "ca-app-pub-7706204118195419/9948002462",
-    rewardedInterstitial: "ca-app-pub-7706204118195419/1480365838",
-    rewarded: "ca-app-pub-7706204118195419/2470013878",
-    nativeAdvanced: "ca-app-pub-7706204118195419/3382594110",
-    appOpen: "ca-app-pub-7706204118195419/7756778389",
+    banner: "ca-app-pub-4059513662965987/8520718223",
+    interstitial: "ca-app-pub-4059513662965987/7569377442",
+    rewardedInterstitial: "ca-app-pub-4059513662965987/2317050764",
+    rewarded: "ca-app-pub-4059513662965987/1955309878",
+    nativeAdvanced: "ca-app-pub-4059513662965987/1081211905",
+    appOpen: "ca-app-pub-4059513662965987/7601167032",
   },
 } as const;
 

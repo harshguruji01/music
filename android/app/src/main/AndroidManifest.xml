@@ -16,7 +16,7 @@
 
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-7706204118195419~1139574156" />
+            android:value="ca-app-pub-4059513662965987~8959701926" />
 
         <activity
             android:name=".MainActivity"
