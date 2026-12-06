@@ -86,6 +86,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${jakarta.variable} dark`} suppressHydrationWarning>
       <head>
+        <meta name="google-adsense-account" content={ADMOB_CONFIG.adsenseClient} />
         <meta name="admob-app-id" content={ADMOB_CONFIG.appId} />
         <script
           type="application/ld+json"

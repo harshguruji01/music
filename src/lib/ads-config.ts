@@ -2,6 +2,9 @@ export type AdPlatform = "android" | "windows" | "linux" | "macos" | "web";
 
 export const ADMOB_CONFIG = {
   appId: "ca-app-pub-4059513662965987~8959701926",
+  publisherId: "pub-4059513662965987",
+  adsenseClient: "ca-pub-4059513662965987",
+  adsenseCustomerId: "538-651-7820",
   units: {
     banner: "ca-app-pub-4059513662965987/8520718223",
     interstitial: "ca-app-pub-4059513662965987/7569377442",

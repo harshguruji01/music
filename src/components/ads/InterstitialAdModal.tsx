@@ -139,7 +139,7 @@ export function InterstitialAdModal() {
             <ins
               className="adsbygoogle"
               style={{ display: "block", width: "100%", minHeight: "90px" }}
-              data-ad-client="ca-pub-7706204118195419"
+              data-ad-client={ADMOB_CONFIG.adsenseClient}
               data-ad-format="auto"
               data-full-width-responsive="true"
             />
