@@ -2,12 +2,18 @@ package com.harshguruji.gurumusic
 
 import android.app.Activity
 import android.content.Context
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.LayoutInflater
 import android.view.View
 import android.webkit.WebView
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
+import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdLoader
@@ -21,6 +27,7 @@ import com.google.android.gms.ads.appopen.AppOpenAd
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.nativead.NativeAdView
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.gms.ads.rewardedinterstitial.RewardedInterstitialAd
@@ -57,8 +64,10 @@ class AdMobManager(
     private var lastAdError: String = ""
     private var interstitialRetryCount = 0
     private var bannerRetryCount = 0
+    private lateinit var firebaseAnalytics: FirebaseAnalytics
 
     fun initialize() {
+        firebaseAnalytics = FirebaseAnalytics.getInstance(activity)
         val prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         isAdFreeUser = prefs.getBoolean(KEY_IS_AD_FREE, false)
 
@@ -295,6 +304,7 @@ class AdMobManager(
                     notifyWebAdClosed()
                 }
             }
+            logAdEvent("ad_interstitial_shown", INTERSTITIAL_UNIT_ID)
             ad.show(activity)
         }
         return true
@@ -354,6 +364,7 @@ class AdMobManager(
             }
             ad.show(activity) {
                 rewardEarned = true
+                logAdEvent("ad_rewarded_earned", REWARDED_UNIT_ID)
             }
         }
         return true
@@ -388,6 +399,60 @@ class AdMobManager(
         webView.post {
             webView.evaluateJavascript("window.__onGuruRewarded && window.__onGuruRewarded($earned);", null)
         }
+    }
+
+    private fun logAdEvent(eventName: String, adUnitId: String) {
+        if (!::firebaseAnalytics.isInitialized) return
+        val params = Bundle().apply {
+            putString("ad_unit_id", adUnitId)
+            putString("ad_platform", "admob_android")
+        }
+        firebaseAnalytics.logEvent(eventName, params)
+    }
+
+    fun showNativeAdInBannerContainer(): Boolean {
+        val nativeAd = preloadedNativeAd ?: return false
+        activity.runOnUiThread {
+            val adView = LayoutInflater.from(activity)
+                .inflate(R.layout.native_ad_banner, bannerContainer, false) as NativeAdView
+            val headlineView = adView.findViewById<TextView>(R.id.ad_headline)
+            val bodyView = adView.findViewById<TextView>(R.id.ad_body)
+            val ctaView = adView.findViewById<Button>(R.id.ad_call_to_action)
+            val iconView = adView.findViewById<ImageView>(R.id.ad_app_icon)
+
+            headlineView.text = nativeAd.headline
+            adView.headlineView = headlineView
+
+            if (nativeAd.body != null) {
+                bodyView.text = nativeAd.body
+                bodyView.visibility = View.VISIBLE
+                adView.bodyView = bodyView
+            } else {
+                bodyView.visibility = View.GONE
+            }
+
+            if (nativeAd.callToAction != null) {
+                ctaView.text = nativeAd.callToAction
+                ctaView.visibility = View.VISIBLE
+                adView.callToActionView = ctaView
+            } else {
+                ctaView.visibility = View.GONE
+            }
+
+            if (nativeAd.icon != null) {
+                iconView.setImageDrawable(nativeAd.icon?.drawable)
+                iconView.visibility = View.VISIBLE
+                adView.iconView = iconView
+            } else {
+                iconView.visibility = View.GONE
+            }
+
+            adView.setNativeAd(nativeAd)
+            bannerContainer.removeAllViews()
+            bannerContainer.addView(adView)
+            bannerContainer.visibility = View.VISIBLE
+        }
+        return true
     }
 
     fun onDestroy() {
