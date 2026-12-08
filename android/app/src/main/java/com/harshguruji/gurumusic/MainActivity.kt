@@ -348,9 +348,16 @@ class MainActivity : AppCompatActivity() {
         } ?: homeUrl
 
         val existingAccount = GoogleSignIn.getLastSignedInAccount(this)
-        if (existingAccount != null) {
+        val musicAuthPrefs = getSharedPreferences("gurumusic_auth", MODE_PRIVATE)
+        val wasSignedIn = musicAuthPrefs.getBoolean("google_signed_in", false)
+        if (existingAccount != null || wasSignedIn) {
             currentAccount = existingAccount
             loginLayout.visibility = View.GONE
+            if (existingAccount == null) {
+                googleSignInClient.silentSignIn().addOnSuccessListener(this) { acc ->
+                    currentAccount = acc
+                }
+            }
             if (savedInstanceState != null) {
                 splashLayout.visibility = View.GONE
                 webView.restoreState(savedInstanceState)
@@ -358,7 +365,13 @@ class MainActivity : AppCompatActivity() {
                 webView.loadUrl(pendingTargetUrl)
             }
         } else {
-            showLoginGate()
+            googleSignInClient.silentSignIn()
+                .addOnSuccessListener(this) { acc ->
+                    onGoogleSignInSuccess(acc)
+                }
+                .addOnFailureListener(this) {
+                    showLoginGate()
+                }
         }
     }
 
@@ -400,6 +413,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun onGoogleSignInSuccess(account: GoogleSignInAccount) {
         currentAccount = account
+        getSharedPreferences("gurumusic_auth", MODE_PRIVATE).edit()
+            .putBoolean("google_signed_in", true)
+            .putString("email", account.email ?: "")
+            .putString("display_name", account.displayName ?: "")
+            .apply()
         loginLayout.visibility = View.GONE
         splashLayout.alpha = 1f
         splashLayout.visibility = View.VISIBLE
@@ -407,6 +425,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun performSignOut() {
+        getSharedPreferences("gurumusic_auth", MODE_PRIVATE).edit().clear().apply()
         googleSignInClient.signOut().addOnCompleteListener(this) {
             currentAccount = null
             webView.stopLoading()
@@ -422,6 +441,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         webView.onResume()
         webView.resumeTimers()
+        CookieManager.getInstance().flush()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -441,7 +461,8 @@ class MainActivity : AppCompatActivity() {
         val url = intent.dataString
         if (url != null && url.startsWith("https://music.webguruji.online")) {
             pendingTargetUrl = url
-            if (GoogleSignIn.getLastSignedInAccount(this) != null) {
+            val wasSignedIn = getSharedPreferences("gurumusic_auth", MODE_PRIVATE).getBoolean("google_signed_in", false)
+            if (GoogleSignIn.getLastSignedInAccount(this) != null || wasSignedIn) {
                 webView.loadUrl(url)
             } else {
                 showLoginGate()
