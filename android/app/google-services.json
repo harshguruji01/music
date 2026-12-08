@@ -12,7 +12,16 @@
           "package_name": "com.harshguruji.gurumusic"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "546060150405-ftonmhkr5h4qoa6k2psvb2b7nvqes41n.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.harshguruji.gurumusic",
+            "certificate_hash": "50053d0edbb23a5eae4aa50e92cee185baecfbd8"
+          }
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDHhZOkVwUiifwT64t4n-e0ZuOKJ13ObpI"

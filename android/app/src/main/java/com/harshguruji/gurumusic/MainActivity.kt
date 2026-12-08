@@ -26,6 +26,14 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount
+import com.google.android.gms.auth.api.signin.GoogleSignInClient
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes
+import com.google.android.gms.common.SignInButton
+import com.google.android.gms.common.api.ApiException
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
 
@@ -34,12 +42,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var splashLayout: LinearLayout
     private lateinit var offlineLayout: LinearLayout
+    private lateinit var loginLayout: LinearLayout
+    private lateinit var googleSignInButton: SignInButton
+    private lateinit var loginProgressBar: ProgressBar
     private lateinit var adBannerContainer: FrameLayout
     private lateinit var adMobManager: AdMobManager
+    private lateinit var googleSignInClient: GoogleSignInClient
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var isAdPlayingLocked = false
     private val homeUrl = "https://music.webguruji.online/"
+    private var pendingTargetUrl = homeUrl
+    private var currentAccount: GoogleSignInAccount? = null
 
     inner class GuruMusicBridge {
         @JavascriptInterface
@@ -103,6 +117,44 @@ class MainActivity : AppCompatActivity() {
         fun getAdMobConfigJson(): String {
             return if (::adMobManager.isInitialized) adMobManager.getConfigJson() else "{}"
         }
+
+        @JavascriptInterface
+        fun getGoogleUserJson(): String {
+            val acc = currentAccount ?: GoogleSignIn.getLastSignedInAccount(this@MainActivity)
+            return JSONObject().apply {
+                put("signedIn", acc != null)
+                put("email", acc?.email ?: "")
+                put("displayName", acc?.displayName ?: "")
+                put("id", acc?.id ?: "")
+                put("photoUrl", acc?.photoUrl?.toString() ?: "")
+            }.toString()
+        }
+
+        @JavascriptInterface
+        fun signOutGoogle() {
+            runOnUiThread {
+                performSignOut()
+            }
+        }
+    }
+
+    private val googleSignInLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        setLoginLoading(false)
+        val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+        try {
+            val account = task.getResult(ApiException::class.java)
+            onGoogleSignInSuccess(account)
+        } catch (e: ApiException) {
+            val message = when (e.statusCode) {
+                GoogleSignInStatusCodes.SIGN_IN_CANCELLED -> "Google Sign-In cancelled."
+                GoogleSignInStatusCodes.SIGN_IN_FAILED -> "Google Sign-In failed. Please try again."
+                GoogleSignInStatusCodes.DEVELOPER_ERROR -> "Google Sign-In configuration error. Check SHA-1 and OAuth Client ID."
+                else -> "Google Sign-In error (${e.statusCode}). Please try again."
+            }
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        }
     }
 
     private val fileChooserLauncher = registerForActivityResult(
@@ -123,8 +175,13 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         splashLayout = findViewById(R.id.splashLayout)
         offlineLayout = findViewById(R.id.offlineLayout)
+        loginLayout = findViewById(R.id.loginLayout)
+        googleSignInButton = findViewById(R.id.googleSignInButton)
+        loginProgressBar = findViewById(R.id.loginProgressBar)
         adBannerContainer = findViewById(R.id.adBannerContainer)
         val retryButton: Button = findViewById(R.id.retryButton)
+
+        setupGoogleSignIn()
 
         adMobManager = AdMobManager(this, webView, adBannerContainer)
         adMobManager.initialize()
@@ -270,6 +327,10 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (loginLayout.visibility == View.VISIBLE) {
+                    finish()
+                    return
+                }
                 if (isAdPlayingLocked) {
                     Toast.makeText(this@MainActivity, "Please wait — ad can be skipped after 15 seconds.", Toast.LENGTH_SHORT).show()
                     return
@@ -282,15 +343,78 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        val targetUrl = intent?.dataString?.takeIf {
+        pendingTargetUrl = intent?.dataString?.takeIf {
             it.startsWith("https://music.webguruji.online")
         } ?: homeUrl
 
-        if (savedInstanceState != null) {
-            splashLayout.visibility = View.GONE
-            webView.restoreState(savedInstanceState)
+        val existingAccount = GoogleSignIn.getLastSignedInAccount(this)
+        if (existingAccount != null) {
+            currentAccount = existingAccount
+            loginLayout.visibility = View.GONE
+            if (savedInstanceState != null) {
+                splashLayout.visibility = View.GONE
+                webView.restoreState(savedInstanceState)
+            } else {
+                webView.loadUrl(pendingTargetUrl)
+            }
         } else {
-            webView.loadUrl(targetUrl)
+            showLoginGate()
+        }
+    }
+
+    private fun setupGoogleSignIn() {
+        val oauthJson = resources.openRawResource(R.raw.google_oauth_client)
+            .bufferedReader()
+            .use { it.readText() }
+        val configuredClientId = JSONObject(oauthJson)
+            .getJSONObject("installed")
+            .getString("client_id")
+        check(configuredClientId == getString(R.string.google_oauth_client_id)) {
+            "OAuth client ID mismatch"
+        }
+
+        val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestEmail()
+            .requestProfile()
+            .build()
+        googleSignInClient = GoogleSignIn.getClient(this, gso)
+
+        googleSignInButton.setSize(SignInButton.SIZE_WIDE)
+        googleSignInButton.setColorScheme(SignInButton.COLOR_LIGHT)
+        googleSignInButton.setOnClickListener {
+            setLoginLoading(true)
+            googleSignInLauncher.launch(googleSignInClient.signInIntent)
+        }
+    }
+
+    private fun setLoginLoading(loading: Boolean) {
+        googleSignInButton.isEnabled = !loading
+        loginProgressBar.visibility = if (loading) View.VISIBLE else View.GONE
+    }
+
+    private fun showLoginGate() {
+        splashLayout.visibility = View.GONE
+        offlineLayout.visibility = View.GONE
+        loginLayout.visibility = View.VISIBLE
+    }
+
+    private fun onGoogleSignInSuccess(account: GoogleSignInAccount) {
+        currentAccount = account
+        loginLayout.visibility = View.GONE
+        splashLayout.alpha = 1f
+        splashLayout.visibility = View.VISIBLE
+        webView.loadUrl(pendingTargetUrl)
+    }
+
+    private fun performSignOut() {
+        googleSignInClient.signOut().addOnCompleteListener(this) {
+            currentAccount = null
+            webView.stopLoading()
+            webView.loadUrl("about:blank")
+            webView.clearHistory()
+            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().flush()
+            showLoginGate()
         }
     }
 
@@ -316,7 +440,12 @@ class MainActivity : AppCompatActivity() {
         super.onNewIntent(intent)
         val url = intent.dataString
         if (url != null && url.startsWith("https://music.webguruji.online")) {
-            webView.loadUrl(url)
+            pendingTargetUrl = url
+            if (GoogleSignIn.getLastSignedInAccount(this) != null) {
+                webView.loadUrl(url)
+            } else {
+                showLoginGate()
+            }
         }
     }
 }

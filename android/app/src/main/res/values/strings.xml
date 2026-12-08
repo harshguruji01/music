@@ -4,4 +4,9 @@
     <string name="offline_title">No Internet Connection</string>
     <string name="offline_subtitle">Connect to the internet to stream songs from Guru Music.</string>
     <string name="retry">Retry</string>
+    <string name="google_oauth_client_id">546060150405-ftonmhkr5h4qoa6k2psvb2b7nvqes41n.apps.googleusercontent.com</string>
+    <string name="login_title">Sign in to Guru Music</string>
+    <string name="login_subtitle">Sign in with your Google account to access the music player.</string>
+    <string name="continue_with_google">Continue with Google</string>
+    <string name="google_client_id" translatable="false">546060150405-ftonmhkr5h4qoa6k2psvb2b7nvqes41n.apps.googleusercontent.com</string>
 </resources>
