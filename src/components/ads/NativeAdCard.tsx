@@ -51,7 +51,7 @@ export function NativeAdCard({ className = "", placement = "feed-native" }: Nati
       </div>
 
       <Link
-        href="/downlaods"
+        href="/downloads/"
         className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white transition-colors shrink-0"
       >
         <Sparkles className="h-3.5 w-3.5" />

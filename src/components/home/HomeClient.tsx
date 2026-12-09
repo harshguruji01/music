@@ -173,7 +173,7 @@ export function HomeClient({
               )}
 
               <Link
-                href="/downlaods/"
+                href="/downloads/"
                 className="px-5 py-3 rounded-full gm-surface hover:bg-[var(--gm-surface-hover)] font-semibold text-xs inline-flex items-center gap-1.5 text-purple-300 transition-colors"
               >
                 <Download className="h-3.5 w-3.5" />

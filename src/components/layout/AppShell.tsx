@@ -222,7 +222,7 @@ export function AppShell({
 
         <div className="p-4 border-t border-[var(--gm-border)] space-y-2.5">
           <Link
-            href="/downlaods/"
+            href="/downloads/"
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl gm-rainbow-gradient text-white text-xs font-bold shadow-md shadow-purple-500/20 hover:opacity-95 transition-opacity"
           >
             <Download className="h-3.5 w-3.5" />
@@ -358,7 +358,7 @@ export function AppShell({
                 <span className="hidden sm:inline">{isAdFree ? "Ad-Free ✓" : "Remove Ads"}</span>
               </Link>
               <Link
-                href="/downlaods/"
+                href="/downloads/"
                 aria-label="Download Guru Music Apps"
                 title="Download Apps (Android, Windows, Linux, macOS)"
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl gm-surface hover:bg-[var(--gm-surface-hover)] text-xs font-semibold text-purple-300"
