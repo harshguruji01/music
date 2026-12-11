@@ -1,6 +1,6 @@
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
-export const ADFREE_UPI_ID = "7525912141@fam";
+export const ADFREE_UPI_ID = "9839780675@fam";
 export const ADFREE_PAYEE_NAME = "HarshGuruJi";
 export const ADFREE_LEDGER_EMAIL = "gm_adfree_ledger@webguruji.online";
 export const ADFREE_LOCAL_CACHE_KEY = "gm_adfree_entitlement_v1";

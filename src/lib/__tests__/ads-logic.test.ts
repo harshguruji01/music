@@ -52,8 +52,8 @@ describe("Google AdMob config & playback ad rules", () => {
     expect(shouldTriggerSongAd(storage)).toBe(true);
   });
 
-  it("configures exact Ad-Free plans (₹99/28d, ₹199/180d, ₹399/365d) and 7525912141@fam UPI URI", () => {
-    expect(ADFREE_UPI_ID).toBe("7525912141@fam");
+  it("configures exact Ad-Free plans (₹99/28d, ₹199/180d, ₹399/365d) and 9839780675@fam UPI URI", () => {
+    expect(ADFREE_UPI_ID).toBe("9839780675@fam");
     expect(ADFREE_PLANS.map((p) => [p.priceInr, p.days])).toEqual([
       [99, 28],
       [199, 180],
@@ -61,7 +61,7 @@ describe("Google AdMob config & playback ad rules", () => {
     ]);
 
     const uri = buildAdFreeUpiUri(getAdFreePlan("adfree-6m"), "GMAD_TEST123");
-    expect(uri).toContain("pa=7525912141%40fam");
+    expect(uri).toContain("pa=9839780675%40fam");
     expect(uri).toContain("am=199");
     expect(uri).toContain("tr=GMAD_TEST123");
   });
